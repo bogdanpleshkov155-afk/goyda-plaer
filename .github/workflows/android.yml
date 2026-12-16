@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - 'GoydaPlayer_0.1.0_source.zip'
+      - 'app/build.gradle.kts'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -35,39 +36,25 @@ jobs:
           mkdir -p source
           unzip -q GoydaPlayer_0.1.0_source.zip -d source
 
-      - name: Locate Gradle project
+      - name: Apply corrected Android Gradle file
         run: |
-          echo "Repository files:"
-          find . -maxdepth 4 -type f \( -name "settings.gradle*" -o -name "build.gradle*" \)
-          echo "Extracted project:"
-          find source -maxdepth 4 -type f -name "build.gradle*"
+          if [ ! -f app/build.gradle.kts ]; then
+            echo "ERROR: Corrected app/build.gradle.kts not found in repository"
+            exit 1
+          fi
 
-      - name: Configure JVM 17
-        run: |
-          cat > "$GITHUB_WORKSPACE/jvm17.init.gradle" <<'EOF'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
-              }
+          if [ ! -f source/app/build.gradle.kts ]; then
+            echo "ERROR: app/build.gradle.kts not found inside extracted ZIP"
+            exit 1
+          fi
 
-              tasks.configureEach { task ->
-                  if (task.class.name.contains('KotlinCompile')) {
-                      if (task.hasProperty('kotlinOptions')) {
-                          task.kotlinOptions.jvmTarget = '17'
-                      }
-                  }
-              }
-          }
-          EOF
+          cp app/build.gradle.kts source/app/build.gradle.kts
+
+          echo "Applied corrected Gradle file:"
+          cat source/app/build.gradle.kts
 
       - name: Build APK
-        run: |
-          gradle \
-            -I "$GITHUB_WORKSPACE/jvm17.init.gradle" \
-            -p source \
-            --no-daemon \
-            assembleDebug
+        run: gradle -p source --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

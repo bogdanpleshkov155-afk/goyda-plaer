@@ -4,9 +4,9 @@ name: Goyda Player Android Build
 on:
   workflow_dispatch:
   push:
+    branches: [ main ]
     paths:
-      - 'GoydaPlayer_0.1.0_source.zip'
-      - 'app/build.gradle.kts'
+      - 'GoydaPlayer_0.2.0_source.zip'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -26,39 +26,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Extract source project
         run: |
-          mkdir -p source
-          unzip -q GoydaPlayer_0.1.0_source.zip -d source
+          mkdir source
+          unzip -q GoydaPlayer_0.2.0_source.zip -d source
+          test -f source/settings.gradle.kts
+          test -f source/app/src/main/AndroidManifest.xml
+          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt
 
-      - name: Apply corrected Android Gradle file
-        run: |
-          if [ ! -f app/build.gradle.kts ]; then
-            echo "ERROR: Corrected app/build.gradle.kts not found in repository"
-            exit 1
-          fi
-
-          if [ ! -f source/app/build.gradle.kts ]; then
-            echo "ERROR: app/build.gradle.kts not found inside extracted ZIP"
-            exit 1
-          fi
-
-          cp app/build.gradle.kts source/app/build.gradle.kts
-
-          echo "Applied corrected Gradle file:"
-          cat source/app/build.gradle.kts
-
-      - name: Build APK
+      - name: Build debug APK
         run: gradle -p source --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-APK
+          name: Goyda-Player-0.2.0-APK
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

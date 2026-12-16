@@ -7,7 +7,6 @@ android {
     namespace = "com.goyda.player"
     compileSdk = 35
 
-    // --- ИСПРАВЛЕНИЕ JVM ---
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -16,7 +15,6 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    // -----------------------
 
     defaultConfig {
         applicationId = "com.goyda.player"

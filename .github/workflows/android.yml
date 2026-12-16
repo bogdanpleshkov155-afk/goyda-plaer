@@ -1,5 +1,4 @@
 
-
 name: Goyda Player Android Build
 
 on:
@@ -20,7 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,9 +35,16 @@ jobs:
           mkdir -p source
           unzip -q GoydaPlayer_0.1.0_source.zip -d source
 
+      - name: Locate Gradle project
+        run: |
+          echo "Repository files:"
+          find . -maxdepth 4 -type f \( -name "settings.gradle*" -o -name "build.gradle*" \)
+          echo "Extracted project:"
+          find source -maxdepth 4 -type f -name "build.gradle*"
+
       - name: Configure JVM 17
         run: |
-          cat > jvm17.init.gradle <<'EOF'
+          cat > "$GITHUB_WORKSPACE/jvm17.init.gradle" <<'EOF'
           allprojects {
               tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
                   sourceCompatibility = '17'
@@ -56,7 +62,12 @@ jobs:
           EOF
 
       - name: Build APK
-        run: gradle -I jvm17.init.gradle -p source --no-daemon assembleDebug
+        run: |
+          gradle \
+            -I "$GITHUB_WORKSPACE/jvm17.init.gradle" \
+            -p source \
+            --no-daemon \
+            assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

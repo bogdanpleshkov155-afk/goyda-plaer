@@ -1,4 +1,5 @@
 
+
 name: Goyda Player Android Build
 
 on:
@@ -35,8 +36,27 @@ jobs:
           mkdir -p source
           unzip -q GoydaPlayer_0.1.0_source.zip -d source
 
+      - name: Configure JVM 17
+        run: |
+          cat > jvm17.init.gradle <<'EOF'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+
+              tasks.configureEach { task ->
+                  if (task.class.name.contains('KotlinCompile')) {
+                      if (task.hasProperty('kotlinOptions')) {
+                          task.kotlinOptions.jvmTarget = '17'
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Build APK
-        run: gradle -p source --no-daemon assembleDebug
+        run: gradle -I jvm17.init.gradle -p source --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -32,9 +32,9 @@ jobs:
           set -euxo pipefail
           echo "Repository files:"
           ls -la
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.5.8_source*.zip' -print -quit)
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.5.9_source*.zip' -print -quit)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: GoydaPlayer_0.5.8_source*.zip was not found in repository root."
+            echo "ERROR: GoydaPlayer_0.5.9_source*.zip was not found in repository root."
             exit 1
           fi
           echo "Using source archive: $ZIP_FILE"
@@ -53,6 +53,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.5.8-APK
+          name: Goyda-Player-0.5.9-APK
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

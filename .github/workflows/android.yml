@@ -1,16 +1,11 @@
-
-
-name: Goyda Player Android Build
+name: Build Goyda Player 0.5.2
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'GoydaPlayer_0.5.1_source*.zip'
-      - '.github/workflows/android.yml'
-
-permissions:
-  contents: read
+      - '*.zip'
+      - '.github/workflows/**'
 
 jobs:
   build:
@@ -20,7 +15,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Find source archive
+        id: source
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*0.5.2*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Source ZIP 0.5.2 not found"
+            exit 1
+          fi
+          echo "zip=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Extract source
+        run: |
+          mkdir source
+          unzip -q "${{ steps.source.outputs.zip }}" -d source
+          PROJECT_DIR=$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,28 +47,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source
-        run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.5.1_source*.zip' -print -quit)
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Source ZIP 0.5.1 not found!"
-            exit 1
-          fi
-
-          mkdir -p source
-          unzip -q "$ZIP_FILE" -d source
-
-          test -f source/settings.gradle.kts
-          test -f source/app/build.gradle.kts
-          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt
-
       - name: Build APK
-        run: gradle -p source --no-daemon assembleDebug
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.5.1-APK
-          path: source/app/build/outputs/apk/debug/*.apk
+          name: Goyda-Player-0.5.2-APK
+          path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error

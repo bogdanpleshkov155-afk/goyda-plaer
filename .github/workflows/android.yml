@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'GoydaPlayer_0.3.0_source*.zip'
+      - 'GoydaPlayer_0.3.1_source*.zip'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -24,50 +24,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Find and extract source archive
-        shell: bash
-        run: |
-          shopt -s nullglob
-          files=(GoydaPlayer_0.3.0_source*.zip)
-
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "Source ZIP not found"
-            exit 1
-          fi
-
-          mkdir source
-          unzip -q "${files[0]}" -d source
-
-      - name: Locate Android project
-        shell: bash
-        run: |
-          PROJECT_FILE=$(find source -name settings.gradle.kts -print -quit)
-
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "settings.gradle.kts not found"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
-          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "App Gradle file not found"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Extract source
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.3.1_source*.zip' -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Source ZIP 0.3.1 not found!"
+            exit 1
+          fi
+
+          mkdir -p source
+          unzip -q "$ZIP_FILE" -d source
+
+          test -f source/settings.gradle.kts
+          test -f source/app/build.gradle.kts
+          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt
+
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+        run: gradle -p source --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: Goyda-Player-0.3.1-APK
+          path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

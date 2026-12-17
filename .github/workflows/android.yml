@@ -3,6 +3,10 @@ name: Goyda Player Android Build
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'GoydaPlayer_0.6.1_source.zip'
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: read
@@ -10,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,33 +30,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Diagnose and extract source
+      - name: Extract and validate source
         shell: bash
         run: |
-          set -euxo pipefail
-          echo "Repository files:"
-          ls -la
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.6_source*.zip' -print -quit)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: GoydaPlayer_0.6_source*.zip was not found in repository root."
-            exit 1
-          fi
-          echo "Using source archive: $ZIP_FILE"
+          set -euo pipefail
+          ZIP_FILE="GoydaPlayer_0.6.1_source.zip"
+          test -f "$ZIP_FILE"
           unzip -t "$ZIP_FILE"
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
-          echo "Extracted source files:"
-          find source -maxdepth 5 -type f -print | sort
-          test -f source/settings.gradle.kts || { echo "ERROR: settings.gradle.kts missing"; exit 1; }
-          test -f source/app/build.gradle.kts || { echo "ERROR: app/build.gradle.kts missing"; exit 1; }
-          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt || { echo "ERROR: MainActivity.kt missing"; exit 1; }
+          test -f source/settings.gradle.kts
+          test -f source/build.gradle.kts
+          test -f source/app/build.gradle.kts
+          test -f source/app/src/main/AndroidManifest.xml
+          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt
+          grep -q 'versionName = "0.6.1"' source/app/build.gradle.kts
+          grep -q 'versionCode = 19' source/app/build.gradle.kts
 
-      - name: Build APK (verbose diagnostics)
-        run: gradle -p source --no-daemon --stacktrace --info assembleDebug
+      - name: Build debug APK
+        run: gradle -p source --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.6-APK
+          name: Goyda-Player-0.6.1-APK
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

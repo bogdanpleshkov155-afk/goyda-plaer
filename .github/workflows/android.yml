@@ -1,4 +1,3 @@
-
 name: Goyda Player Android Build
 
 on:
@@ -30,50 +29,41 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract source ZIP
+      - name: Locate and extract source ZIP
         id: extract
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GoydaPlayer_0.7.4.1_DUPLICATE_FIX.zip"
-
+          ARCHIVE="GoydaPlayer_0.7.12_SMART_MIXES.zip"
           if [[ ! -f "$ARCHIVE" ]]; then
             echo "ОШИБКА: не найден $ARCHIVE в корне репозитория."
-            echo "Файлы репозитория:"
             find . -maxdepth 3 -type f | sort | head -200
             exit 1
           fi
-
           PROJECT_DIR="$RUNNER_TEMP/goyda-source"
           mkdir -p "$PROJECT_DIR"
           unzip -q "$ARCHIVE" -d "$PROJECT_DIR"
-
           if [[ ! -f "$PROJECT_DIR/settings.gradle.kts" ]]; then
-            echo "ОШИБКА: после распаковки не найден settings.gradle.kts."
+            echo "ОШИБКА: settings.gradle.kts не найден после распаковки."
             find "$PROJECT_DIR" -maxdepth 4 -type f | sort | head -200
             exit 1
           fi
-
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Исходники распакованы в $PROJECT_DIR"
 
       - name: Validate project files
         working-directory: ${{ steps.extract.outputs.project_dir }}
         shell: bash
         run: |
           set -euo pipefail
-          for file in \
-            settings.gradle.kts \
-            build.gradle.kts \
-            app/build.gradle.kts \
-            app/src/main/AndroidManifest.xml \
-            app/src/main/java/com/goyda/player/MainActivity.kt; do
-            if [[ ! -f "$file" ]]; then
-              echo "ОШИБКА: отсутствует $file"
-              exit 1
-            fi
+          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml app/src/main/java/com/goyda/player/MainActivity.kt app/src/main/java/com/goyda/player/LyricsRepository.kt; do
+            test -f "$file" || { echo "ОШИБКА: отсутствует $file"; exit 1; }
             echo "OK: $file"
           done
+          grep -q 'versionName = "0.7.12"' app/build.gradle.kts
+          grep -q 'versionCode = 55' app/build.gradle.kts
+          grep -q 'private fun importCue' app/src/main/java/com/goyda/player/MainActivity.kt
+          grep -q 'private fun showHomeScreenSettings' app/src/main/java/com/goyda/player/MainActivity.kt
+          grep -q 'private fun enqueueSimilarTracks' app/src/main/java/com/goyda/player/MainActivity.kt
 
       - name: Build debug APK
         working-directory: ${{ steps.extract.outputs.project_dir }}
@@ -86,14 +76,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/dist"
           find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
-          if ! compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null; then
-            echo "ОШИБКА: APK не найден после сборки."
-            exit 1
-          fi
+          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || { echo "APK не найден"; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.7.4.1-debug-APK
+          name: Goyda-Player-0.7.12-debug-APK
           path: dist/*.apk
           if-no-files-found: error

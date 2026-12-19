@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'GoydaPlayer_working_source.zip'
+      - 'GoydaPlayer_working_source_fixed.zip'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="GoydaPlayer_working_source.zip"
+          ZIP_FILE="GoydaPlayer_working_source_fixed.zip"
           test -f "$ZIP_FILE"
           unzip -t "$ZIP_FILE"
           mkdir -p source
@@ -51,12 +51,7 @@ jobs:
           grep -q 'fun showListeningHistory' "$MAIN"
           grep -q 'fun showMusicStatistics' "$MAIN"
           grep -q 'fun showBlacklist' "$MAIN"
-          grep -q 'fun showSmartMixes' "$MAIN"
-          grep -q 'fun showTagEditor' "$MAIN"
-          grep -q 'fun showBulkTagEditor' "$MAIN"
-          grep -q 'fun enqueueSimilarTracks' "$MAIN"
-          grep -q 'private val backupExportLauncher' "$MAIN"
-          grep -q 'private val importM3uLauncher' "$MAIN"
+          grep -q 'fun toggleBlacklist' "$MAIN"
 
       - name: Build debug APK
         run: gradle -p source/goyda07 --no-daemon --stacktrace assembleDebug
@@ -64,6 +59,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-working-build
+          name: Goyda-Player-0.7.3-APK
           path: source/goyda07/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

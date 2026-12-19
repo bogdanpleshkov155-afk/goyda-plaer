@@ -1,3 +1,4 @@
+
 name: Goyda Player Android Build
 
 on:
@@ -5,11 +6,7 @@ on:
   push:
     branches: [ main, master ]
     paths:
-      - 'app/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - '.github/workflows/android.yml'
+      - '**'
 
 permissions:
   contents: read
@@ -33,22 +30,57 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Validate project files
+      - name: Locate Android project
+        id: locate
         shell: bash
         run: |
           set -euo pipefail
-          test -f settings.gradle.kts
-          test -f build.gradle.kts
-          test -f app/build.gradle.kts
-          test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/java/com/goyda/player/MainActivity.kt
+          if [[ -f settings.gradle.kts ]]; then
+            PROJECT_DIR="."
+          elif [[ -f goyda07/settings.gradle.kts ]]; then
+            PROJECT_DIR="goyda07"
+          else
+            echo "Не найден settings.gradle.kts в корне или в goyda07/."
+            echo "Файлы репозитория:"
+            find . -maxdepth 3 -type f | sort | head -200
+            exit 1
+          fi
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Используется каталог проекта: $PROJECT_DIR"
+
+      - name: Validate project files
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            settings.gradle.kts \
+            build.gradle.kts \
+            app/build.gradle.kts \
+            app/src/main/AndroidManifest.xml \
+            app/src/main/java/com/goyda/player/MainActivity.kt; do
+            if [[ ! -f "$file" ]]; then
+              echo "ОШИБКА: отсутствует $file"
+              exit 1
+            fi
+            echo "OK: $file"
+          done
 
       - name: Build debug APK
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare APK artifact
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: Goyda-Player-0.7.4-debug-APK
+          path: dist/*.apk
           if-no-files-found: error

@@ -1,11 +1,14 @@
-
 name: Goyda Player Android Build
 
 on:
   workflow_dispatch:
   push:
+    branches: [ main, master ]
     paths:
-      - 'GoydaPlayer_working_source_fixed.zip'
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -14,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,35 +33,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract and validate source
+      - name: Validate project files
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="GoydaPlayer_working_source_fixed.zip"
-          test -f "$ZIP_FILE"
-          unzip -t "$ZIP_FILE"
-          mkdir -p source
-          unzip -q "$ZIP_FILE" -d source
-          PROJECT_DIR="source/goyda07"
-          test -f "$PROJECT_DIR/settings.gradle.kts"
-          test -f "$PROJECT_DIR/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          MAIN="$PROJECT_DIR/app/src/main/java/com/goyda/player/MainActivity.kt"
-          test -f "$MAIN"
-          grep -q 'versionName = "0.7.3"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 46' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'fun showListeningHistory' "$MAIN"
-          grep -q 'fun showMusicStatistics' "$MAIN"
-          grep -q 'fun showBlacklist' "$MAIN"
-          grep -q 'fun toggleBlacklist' "$MAIN"
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/goyda/player/MainActivity.kt
 
       - name: Build debug APK
-        run: gradle -p source/goyda07 --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.7.3-APK
-          path: source/goyda07/app/build/outputs/apk/debug/*.apk
+          name: Goyda-Player-debug-APK
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

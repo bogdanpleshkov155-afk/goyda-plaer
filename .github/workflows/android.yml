@@ -4,9 +4,7 @@ name: Goyda Player Android Build
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [ main, master ]
     paths:
       - '**'
 
@@ -17,7 +15,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,11 +35,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          ARCHIVE="GoydaPlayer_0.7.4_GitHub_FIXED.zip"
+          ARCHIVE="GoydaPlayer_0.7.4.1_DUPLICATE_FIX.zip"
 
           if [[ ! -f "$ARCHIVE" ]]; then
-            echo "ОШИБКА: архив $ARCHIVE не найден в корне репозитория."
+            echo "ОШИБКА: не найден $ARCHIVE в корне репозитория."
             echo "Файлы репозитория:"
             find . -maxdepth 3 -type f | sort | head -200
             exit 1
@@ -50,36 +46,32 @@ jobs:
 
           PROJECT_DIR="$RUNNER_TEMP/goyda-source"
           mkdir -p "$PROJECT_DIR"
-
           unzip -q "$ARCHIVE" -d "$PROJECT_DIR"
 
           if [[ ! -f "$PROJECT_DIR/settings.gradle.kts" ]]; then
-            echo "ОШИБКА: settings.gradle.kts не найден после распаковки."
+            echo "ОШИБКА: после распаковки не найден settings.gradle.kts."
             find "$PROJECT_DIR" -maxdepth 4 -type f | sort | head -200
             exit 1
           fi
 
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Архив успешно распакован."
+          echo "Исходники распакованы в $PROJECT_DIR"
 
       - name: Validate project files
         working-directory: ${{ steps.extract.outputs.project_dir }}
         shell: bash
         run: |
           set -euo pipefail
-
           for file in \
             settings.gradle.kts \
             build.gradle.kts \
             app/build.gradle.kts \
             app/src/main/AndroidManifest.xml \
             app/src/main/java/com/goyda/player/MainActivity.kt; do
-
             if [[ ! -f "$file" ]]; then
               echo "ОШИБКА: отсутствует $file"
               exit 1
             fi
-
             echo "OK: $file"
           done
 
@@ -92,22 +84,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           mkdir -p "$GITHUB_WORKSPACE/dist"
-
-          APK_COUNT=$(find app/build/outputs/apk/debug \
-            -maxdepth 1 -name '*.apk' | wc -l)
-
-          if [[ "$APK_COUNT" -eq 0 ]]; then
-            echo "ОШИБКА: APK не найден."
+          find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+          if ! compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null; then
+            echo "ОШИБКА: APK не найден после сборки."
             exit 1
           fi
-
-          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.7.4-debug-APK
+          name: Goyda-Player-0.7.4.1-debug-APK
           path: dist/*.apk
           if-no-files-found: error

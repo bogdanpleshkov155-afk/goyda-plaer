@@ -39,20 +39,21 @@ jobs:
           unzip -t "$ZIP_FILE"
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
-          test -f source/settings.gradle.kts
-          test -f source/build.gradle.kts
-          test -f source/app/build.gradle.kts
-          test -f source/app/src/main/AndroidManifest.xml
-          test -f source/app/src/main/java/com/goyda/player/MainActivity.kt
-          grep -q 'versionName = "0.7"' source/app/build.gradle.kts
-          grep -q 'versionCode = 43' source/app/build.gradle.kts
+          PROJECT_DIR="source/goyda07"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/app/src/main/java/com/goyda/player/MainActivity.kt"
+          grep -q 'versionName = "0.7"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 43' "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Build debug APK
-        run: gradle -p source --no-daemon --stacktrace assembleDebug
+        run: gradle -p source/goyda07 --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Goyda-Player-0.7-APK
-          path: source/app/build/outputs/apk/debug/*.apk
+          path: source/goyda07/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

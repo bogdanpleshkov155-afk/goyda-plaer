@@ -4,9 +4,9 @@ name: Goyda Player Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
     paths:
-      - '**'
+      - 'GoydaPlayer_0.7.21_FINAL_WORK.zip'
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: read
@@ -14,7 +14,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,62 +31,60 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate and extract source ZIP
-        id: extract
+      - name: Extract and validate source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GoydaPlayer_0.7.14_AUDIO_CONVERTER.zip"
-          if [[ ! -f "$ARCHIVE" ]]; then
-            echo "ОШИБКА: не найден $ARCHIVE в корне репозитория."
-            find . -maxdepth 3 -type f | sort | head -200
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f \
+            -name 'GoydaPlayer_0.7.21_FINAL_WORK.zip' \
+            -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Source ZIP not found."
             exit 1
           fi
-          PROJECT_DIR="$RUNNER_TEMP/goyda-source"
-          mkdir -p "$PROJECT_DIR"
-          unzip -q "$ARCHIVE" -d "$PROJECT_DIR"
-          if [[ ! -f "$PROJECT_DIR/settings.gradle.kts" ]]; then
-            echo "ОШИБКА: settings.gradle.kts не найден после распаковки."
-            find "$PROJECT_DIR" -maxdepth 4 -type f | sort | head -200
+
+          unzip -t "$ZIP_FILE"
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+
+          SETTINGS_FILE=$(find extracted -type f \
+            -name settings.gradle.kts -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found."
             exit 1
           fi
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Validate project files and version
-        working-directory: ${{ steps.extract.outputs.project_dir }}
-        shell: bash
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/app/src/main/java/com/goyda/player/MainActivity.kt"
+
+          grep -Eq 'versionName[[:space:]]*=[[:space:]]*"0\.7\.21"' \
+            "$PROJECT_DIR/app/build.gradle.kts"
+
+          grep -Eq 'versionCode[[:space:]]*=[[:space:]]*64' \
+            "$PROJECT_DIR/app/build.gradle.kts"
+
+          echo "Source validation successful."
+          echo "Project directory: $PROJECT_DIR"
+
+      - name: Build APK
         run: |
-          set -euo pipefail
-          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml app/src/main/java/com/goyda/player/MainActivity.kt; do
-            test -f "$file" || { echo "ОШИБКА: отсутствует $file"; exit 1; }
-            echo "OK: $file"
-          done
-          grep -q 'versionName = "0.7.14"' app/build.gradle.kts
-          grep -q 'versionCode = 57' app/build.gradle.kts
-          grep -q 'private fun runIntegrityCheck' app/src/main/java/com/goyda/player/MainActivity.kt
-          grep -q 'private fun showRenameDialog' app/src/main/java/com/goyda/player/MainActivity.kt
-          grep -q 'root.put("version", 2)' app/src/main/java/com/goyda/player/MainActivity.kt
-          grep -q 'private fun showAudioConverter' app/src/main/java/com/goyda/player/MainActivity.kt
-          test -f app/src/main/java/com/goyda/player/AudioConverter.kt
-          test -f app/src/main/java/com/goyda/player/ConvertKeepAliveService.kt
-          grep -q 'ConvertKeepAliveService' app/src/main/AndroidManifest.xml
-
-      - name: Build debug APK
-        working-directory: ${{ steps.extract.outputs.project_dir }}
-        run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Prepare APK artifact
-        working-directory: ${{ steps.extract.outputs.project_dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp -v app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
-          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || { echo "APK не найден"; exit 1; }
+          gradle -p "$PROJECT_DIR" \
+            --no-daemon \
+            --stacktrace \
+            assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.7.14-debug-APK
-          path: dist/*.apk
+          name: Goyda-Player-0.7.21-APK
+          path: '**/app/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
+

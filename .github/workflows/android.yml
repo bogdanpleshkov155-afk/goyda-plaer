@@ -71,4 +71,49 @@ jobs:
           grep -q 'private fun showBlindChoiceCards' $SRC/MainActivity.kt
           grep -q 'private fun showAppearanceProfiles' $SRC/MainActivity.kt
           grep -q 'private fun showAudioConverter' $SRC/MainActivity.kt
-          grep -q 'private fun sta
+          grep -q 'private fun startArtworkEmbed' $SRC/MainActivity.kt
+          grep -q 'artworkPermissionLauncher' $SRC/MainActivity.kt
+          grep -q 'M4aArtworkWriter.write' $SRC/MainActivity.kt
+          grep -q 'OggArtworkWriter.write' $SRC/MainActivity.kt
+          grep -q 'goyda-full-settings-v1' $SRC/MainActivity.kt
+          grep -q 'showGestureSettings' $SRC/MainActivity.kt
+          grep -q 'cue_virtual_tracks_v1' $SRC/MainActivity.kt
+          grep -q 'activeDlnaDevice' $SRC/MainActivity.kt
+          grep -q 'crossfadePlayer' $SRC/PlaybackService.kt
+          grep -q 'beginHandoff' $SRC/PlaybackService.kt
+          grep -q 'finishHandoff' $SRC/PlaybackService.kt
+          grep -q 'readReplayGain' $SRC/PlaybackService.kt
+          grep -q 'R128_TRACK_GAIN' $SRC/PlaybackService.kt
+          grep -q 'workers.execute' $SRC/NetworkCasting.kt
+          test -f $SRC/TagFileWriter.kt
+          grep -q 'TagFileWriter.write' $SRC/MainActivity.kt
+          grep -q 'showTrackBookmarks' $SRC/MainActivity.kt
+          grep -q 'track_bookmarks_multi_v1' $SRC/MainActivity.kt
+          grep -q 'sendDlnaQueueItem' $SRC/MainActivity.kt
+          grep -q 'handleCastStatus' $SRC/MainActivity.kt
+          grep -q 'fun positionInfo' $SRC/NetworkCasting.kt
+          grep -q 'onAddMediaItems' $SRC/PlaybackService.kt
+          grep -q 'FAVORITES_ID' $SRC/PlaybackService.kt
+          grep -q 'FLAC(' $SRC/AudioConverter.kt
+          grep -q 'fun transport(device: DlnaDevice' $SRC/NetworkCasting.kt
+          grep -q 'fun seek(device: DlnaDevice' $SRC/NetworkCasting.kt
+
+      - name: Build debug APK
+        working-directory: ${{ steps.extract.outputs.project_dir }}
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare APK artifact
+        working-directory: ${{ steps.extract.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp -v app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
+          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || { echo "APK не найден"; exit 1; }
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Goyda-Player-0.7.21-debug-APK
+          path: dist/*.apk
+          if-no-files-found: error

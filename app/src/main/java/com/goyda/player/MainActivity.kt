@@ -3840,6 +3840,30 @@ class MainActivity : AppCompatActivity() {
                         if (::status.isInitialized && playbackState == Player.STATE_READY && controller?.isPlaying == true) {
                             status.text = "Гойда играет 🎵"
                         }
+                        if (::status.isInitialized && playbackState == Player.STATE_IDLE && controller?.playWhenReady == true) {
+                            status.text = "Плеер остановился в IDLE: ожидаю причину ошибки…"
+                        }
+                    }
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        if (::status.isInitialized && !playWhenReady) {
+                            val reasonText = when (reason) {
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "команда паузы"
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "потеря аудиофокуса"
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "отключение наушников"
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "внешнее управление"
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "конец трека"
+                                Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "воспроизведение подавлено системой"
+                                else -> "причина $reason"
+                            }
+                            status.text = "Воспроизведение поставлено на паузу: $reasonText."
+                        }
+                    }
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        updateNowPlaying()
+                        if (::status.isInitialized && !isPlaying && controller?.playWhenReady == true &&
+                            controller?.playbackState == Player.STATE_BUFFERING) {
+                            status.text = "Загрузка аудио…"
+                        }
                     }
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         if (::status.isInitialized) {

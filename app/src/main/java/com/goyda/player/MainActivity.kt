@@ -5653,34 +5653,56 @@ class MainActivity : AppCompatActivity() {
         val title = item?.mediaMetadata?.title?.toString().orEmpty()
         val artist = item?.mediaMetadata?.artist?.toString().orEmpty()
         val album = item?.mediaMetadata?.albumTitle?.toString().orEmpty()
-        var hasEmbedded = false
-        try {
-            val retriever = MediaMetadataRetriever()
-            retriever.setDataSource(this, uri)
-            val bytes = retriever.embeddedPicture
-            retriever.release()
-            if (bytes != null) {
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+        // Keep disk/network access and image decoding off the main thread.
+        coverImage.setImageResource(android.R.drawable.ic_media_play)
+        coverImage.setPadding(dp(72), dp(72), dp(72), dp(72))
+
+        artworkExecutor.execute {
+            val embeddedBitmap = try {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(this, uri)
+                    val bytes = retriever.embeddedPicture
+                    if (bytes == null || bytes.isEmpty()) {
+                        null
+                    } else {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                            bounds.outWidth > 16000 || bounds.outHeight > 16000
+                        ) {
+                            null
+                        } else {
+                            var sample = 1
+                            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+                            BitmapFactory.decodeByteArray(
+                                bytes, 0, bytes.size,
+                                BitmapFactory.Options().apply { inSampleSize = sample }
+                            )
+                        }
+                    }
+                } finally {
+                    retriever.release()
+                }
+            } catch (_: Exception) {
+                null
+            }
+
+            val bitmap = embeddedBitmap ?: if (title.isNotBlank() && artist.isNotBlank()) {
+                try { ArtworkRepository.find(this, artist, album) } catch (_: Exception) { null }
+            } else {
+                null
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !::coverImage.isInitialized) return@runOnUiThread
+                val currentUri = controller?.currentMediaItem?.localConfiguration?.uri
+                if (currentUri != uri) return@runOnUiThread
                 if (bitmap != null) {
                     coverImage.setPadding(0, 0, 0, 0)
                     coverImage.setImageBitmap(bitmap)
-                    hasEmbedded = true
                 }
-            }
-        } catch (_: Exception) { }
-        if (!hasEmbedded) {
-            coverImage.setImageResource(android.R.drawable.ic_media_play)
-            coverImage.setPadding(dp(72), dp(72), dp(72), dp(72))
-        }
-        if (title.isBlank() || artist.isBlank()) return
-        artworkExecutor.execute {
-            val bitmap = try { ArtworkRepository.find(this, artist, album) } catch (_: Exception) { null }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val currentUri = controller?.currentMediaItem?.localConfiguration?.uri
-                if (currentUri != uri || bitmap == null || !::coverImage.isInitialized) return@runOnUiThread
-                coverImage.setPadding(0, 0, 0, 0)
-                coverImage.setImageBitmap(bitmap)
             }
         }
     }

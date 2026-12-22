@@ -1,14 +1,14 @@
-name: Goyda Player Android Build
+name: Goyda Player 0.8.2 Rebuild from 0.7.21
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ rebuild-0.8.2-from-0.7.21 ]
     paths:
       - '**'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -18,8 +18,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -32,54 +30,62 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # Android sources are versioned directly in main. Do not extract the
-      # bootstrap ZIP here: doing so would overwrite subsequent source fixes.
-      - name: Validate project files and version
+      - name: Restore playback engine from last 0.7.21 source
         shell: bash
         run: |
           set -euo pipefail
+          ARCHIVE="GoydaPlayer_0.7.21_FINAL_WORK_8.zip"
+          test -f "$ARCHIVE" || { echo "Missing $ARCHIVE"; exit 1; }
+          unzip -t "$ARCHIVE"
+          BASE="$RUNNER_TEMP/goyda-0.7.21"
+          mkdir -p "$BASE"
+          unzip -q "$ARCHIVE" -d "$BASE"
+          BASE_ROOT="$(find "$BASE" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
+          test -n "$BASE_ROOT" || { echo "0.7.21 project root not found"; exit 1; }
+          BASE_SRC="$BASE_ROOT/app/src/main/java/com/goyda/player"
+          LIVE_SRC="app/src/main/java/com/goyda/player"
+          test -f "$BASE_SRC/PlaybackService.kt" || { echo "0.7.21 PlaybackService.kt missing"; exit 1; }
+          cp "$BASE_SRC/PlaybackService.kt" "$LIVE_SRC/PlaybackService.kt"
+          if [[ -f "$BASE_SRC/GainAudioProcessor.kt" ]]; then
+            cp "$BASE_SRC/GainAudioProcessor.kt" "$LIVE_SRC/GainAudioProcessor.kt"
+          else
+            rm -f "$LIVE_SRC/GainAudioProcessor.kt"
+          fi
+          echo "Restored playback engine from $ARCHIVE"
+          sha256sum "$LIVE_SRC/PlaybackService.kt"
+          if [[ -f "$LIVE_SRC/GainAudioProcessor.kt" ]]; then sha256sum "$LIVE_SRC/GainAudioProcessor.kt"; fi
 
+      - name: Validate rebuilt 0.8.2 project
+        shell: bash
+        run: |
+          set -euo pipefail
           SRC=app/src/main/java/com/goyda/player
-          for file in \
-            settings.gradle.kts \
-            build.gradle.kts \
-            app/build.gradle.kts \
-            app/src/main/AndroidManifest.xml \
-            "$SRC/MainActivity.kt" \
-            "$SRC/PlaybackService.kt" \
-            "$SRC/CreditsStore.kt" \
-            "$SRC/CreditsActivity.kt" \
-            app/src/main/assets/credits.json; do
-            test -f "$file" || {
-              echo "ОШИБКА: отсутствует $file"
-              exit 1
-            }
-            echo "OK: $file"
+          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
+            test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-
-          grep -q 'versionName = "0.8.1"' app/build.gradle.kts
-          grep -q 'versionCode = 66' app/build.gradle.kts
+          grep -q 'versionName = "0.8.2"' app/build.gradle.kts
+          grep -q 'versionCode = 67' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
-          grep -q 'import android.net.Uri' "$SRC/PlaybackService.kt"
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
-      - name: Prepare APK artifact
+      - name: Prepare APK and rebuilt source
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp -v app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
-          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || {
-            echo "APK не найден"
-            exit 1
-          }
+          mkdir -p dist
+          cp -v app/build/outputs/apk/debug/*.apk dist/
+          zip -qr dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          test -s dist/*.apk
+          test -s dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip
 
-      - name: Upload APK
+      - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.1-debug-APK
-          path: dist/*.apk
+          name: Goyda-Player-0.8.2-REBUILT-FROM-0.7.21
+          path: |
+            dist/*.apk
+            dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip
           if-no-files-found: error

@@ -3819,7 +3819,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     runOnUiThread { audioVisualizerView?.update(levels) }
                 }
-            }, (Visualizer.getMaxCaptureRate() / 3).coerceAtLeast(8000), false, true)
+            }, maxOf(1, Visualizer.getMaxCaptureRate() / 3), false, true)
             visualizer.enabled = true
             audioVisualizer = visualizer
         } catch (_: Exception) {

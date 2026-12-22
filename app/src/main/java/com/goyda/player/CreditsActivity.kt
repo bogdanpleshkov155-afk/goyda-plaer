@@ -203,7 +203,7 @@ class CreditsActivity : Activity() {
 
     private fun authorLogin() {
         if (isAuthor) { render(); return }
-        val input = EditText(this).apply { hint = "GitHub fine-grained token (Contents: Read and write)"; singleLine = true; inputType = 129 }
+        val input = EditText(this).apply { hint = "GitHub fine-grained token (Contents: Read and write)"; setSingleLine(true); inputType = 129 }
         AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
             .setView(input).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
                 val token = input.text.toString().trim()

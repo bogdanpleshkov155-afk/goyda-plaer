@@ -216,6 +216,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var controllerFuture: ListenableFuture<MediaController>
 
     private var controller: MediaController? = null
+    private var lastPlaybackError: String? = null
     // A tap made while Media3 is still connecting must not be silently discarded.
     private var pendingPlayback: Pair<List<Track>, Track>? = null
     private val tracks = mutableListOf<Track>()
@@ -3838,10 +3839,16 @@ class MainActivity : AppCompatActivity() {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         updateNowPlaying()
                         if (::status.isInitialized && playbackState == Player.STATE_READY && controller?.isPlaying == true) {
+                            lastPlaybackError = null
                             status.text = "Гойда играет 🎵"
                         }
                         if (::status.isInitialized && playbackState == Player.STATE_IDLE && controller?.playWhenReady == true) {
-                            status.text = "Плеер остановился в IDLE: ожидаю причину ошибки…"
+                            val previous = lastPlaybackError
+                            status.text = if (previous != null) {
+                                "Плеер перешёл в IDLE после ошибки: " + previous
+                            } else {
+                                "Плеер перешёл в IDLE без PlaybackException. playWhenReady=" + controller?.playWhenReady + ", items=" + controller?.mediaItemCount + ", index=" + controller?.currentMediaItemIndex + ", uri=" + controller?.currentMediaItem?.localConfiguration?.uri
+                            }
                         }
                     }
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -3866,9 +3873,14 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        val chain = generateSequence<Throwable>(error) { it.cause }
+                            .take(6)
+                            .map { it.javaClass.simpleName + ": " + (it.localizedMessage ?: it.message.orEmpty()) }
+                            .joinToString(" <- ")
+                        lastPlaybackError = error.errorCodeName + " | " + chain
+                        android.util.Log.e("GoydaPlayback", "Media3 playback error: " + lastPlaybackError, error)
                         if (::status.isInitialized) {
-                            val detail = error.cause?.localizedMessage ?: error.localizedMessage ?: error.errorCodeName
-                            status.text = "Ошибка воспроизведения (${error.errorCodeName}): $detail"
+                            status.text = "Ошибка воспроизведения (" + error.errorCodeName + "): " + chain
                         }
                     }
                 })

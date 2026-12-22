@@ -1,5 +1,5 @@
 {
-  "sequence": 1,
+  "sequence": 2,
   "categories": [
     {
       "id": "developers",
@@ -10,10 +10,22 @@
         {
           "name": "Богдан",
           "description": "Автор Goyda Player",
-          "links": [{"label": "GitHub", "url": "https://github.com/bogdanpleshkov155-afk"}],
+          "links": [
+            {
+              "label": "GitHub",
+              "url": "https:\/\/github.com\/bogdanpleshkov155-afk"
+            }
+          ],
           "note": ""
         }
       ]
+    },
+    {
+      "id": "category_1797967681033",
+      "title": "тестеры",
+      "hidden": false,
+      "people": [],
+      "order": 2
     }
   ]
 }

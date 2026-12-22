@@ -57,9 +57,6 @@ jobs:
           test -f app/src/main/java/com/goyda/player/MainActivity.kt
           grep -q 'versionName = "0.8.1"' app/build.gradle.kts
           grep -q 'versionCode = 66' app/build.gradle.kts
-          grep -q 'setSingleLine(true);' app/src/main/java/com/goyda/player/CreditsActivity.kt
-          ! grep -q 'singleLine = true;' app/src/main/java/com/goyda/player/CreditsActivity.kt
-
           # The source archive predates this Kotlin compatibility fix.
           # Apply it after extraction so every clean CI run builds the corrected source.
           python3 - <<'PY'
@@ -72,6 +69,9 @@ jobs:
           if "setSingleLine(true);" not in p.read_text(encoding="utf-8"):
               raise SystemExit("CreditsActivity single-line fix was not applied")
           PY
+
+          grep -q 'setSingleLine(true);' app/src/main/java/com/goyda/player/CreditsActivity.kt
+          ! grep -q 'singleLine = true;' app/src/main/java/com/goyda/player/CreditsActivity.kt
 
           echo "Исходники 0.8.1 восстановлены и исправлены для Kotlin."
 

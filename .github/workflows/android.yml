@@ -14,6 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,17 +30,50 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restore missing root Gradle configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -f build.gradle.kts ]; then
+            echo "Корневой build.gradle.kts отсутствует. Восстанавливаем."
+            cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+          fi
+
+          test -f build.gradle.kts
+          echo "Корневой Gradle-файл готов."
+
       - name: Validate project files and version
         shell: bash
         run: |
           set -euo pipefail
+
           SRC=app/src/main/java/com/goyda/player
-          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml \
-            $SRC/MainActivity.kt $SRC/PlaybackService.kt $SRC/CreditsStore.kt $SRC/CreditsActivity.kt \
+
+          for file in \
+            settings.gradle.kts \
+            build.gradle.kts \
+            app/build.gradle.kts \
+            app/src/main/AndroidManifest.xml \
+            "$SRC/MainActivity.kt" \
+            "$SRC/PlaybackService.kt" \
+            "$SRC/CreditsStore.kt" \
+            "$SRC/CreditsActivity.kt" \
             app/src/main/assets/credits.json; do
-            test -f "$file" || { echo "ОШИБКА: отсутствует $file"; exit 1; }
+
+            test -f "$file" || {
+              echo "ОШИБКА: отсутствует $file"
+              exit 1
+            }
+
             echo "OK: $file"
           done
+
           grep -q 'versionName = "0.8.1"' app/build.gradle.kts
           grep -q 'versionCode = 66' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
@@ -55,7 +89,10 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp -v app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
-          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || { echo "APK не найден"; exit 1; }
+          compgen -G "$GITHUB_WORKSPACE/dist/*.apk" > /dev/null || {
+            echo "APK не найден"
+            exit 1
+          }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

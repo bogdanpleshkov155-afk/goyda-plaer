@@ -31,6 +31,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          CREDITS_FILE='app/src/main/assets/credits.json'
+          SIGNATURE_FILE="${CREDITS_FILE}.sig"
+
           if [[ -z "${CREDITS_SIGNING_PRIVATE_KEY}" ]]; then
             echo "::error::Missing repository Actions secret CREDITS_SIGNING_PRIVATE_KEY. Add the PEM-encoded P-256 private key matching CreditsStore.PUBLIC_KEY_B64."
             exit 1
@@ -47,27 +50,28 @@ jobs:
             exit 1
           fi
 
-          CREDITS_FILE='app/src/main/assets/credits.json'
           test -s "$CREDITS_FILE"
-          openssl dgst -sha256 -sign "$RUNNER_TEMP/credits-signing-key.pem" -out "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" credits.json
-          base64 -w0 "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" > app/src/main/assets/app/src/main/assets/credits.json.sig
-          printf '\n' >> app/src/main/assets/app/src/main/assets/credits.json.sig
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/credits-signing-key.pem" -out "$RUNNER_TEMP/credits.json.sig.bin" "$CREDITS_FILE"
+          base64 -w0 "$RUNNER_TEMP/credits.json.sig.bin" > "$SIGNATURE_FILE"
+          printf '\n' >> "$SIGNATURE_FILE"
 
-          # Verify the generated signature before publishing it.
           openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -pubout -out "$RUNNER_TEMP/credits-public-key.pem"
-          openssl dgst -sha256 -verify "$RUNNER_TEMP/credits-public-key.pem" -signature "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" credits.json
-          rm -f "$RUNNER_TEMP/credits-signing-key.pem" "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" "$RUNNER_TEMP/credits-public-key.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/credits-public-key.pem" -signature "$RUNNER_TEMP/credits.json.sig.bin" "$CREDITS_FILE"
+          rm -f "$RUNNER_TEMP/credits-signing-key.pem" "$RUNNER_TEMP/credits.json.sig.bin" "$RUNNER_TEMP/credits-public-key.pem"
 
       - name: Publish signature beside credits.json
         shell: bash
         run: |
           set -euo pipefail
+          CREDITS_FILE='app/src/main/assets/credits.json'
+          SIGNATURE_FILE="${CREDITS_FILE}.sig"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/credits.json.sig
+          git add "$SIGNATURE_FILE"
           if git diff --cached --quiet; then
             echo "Signature is already up to date."
             exit 0
           fi
-          git commit -m "Sign credits list (sequence $(python3 -c 'import json; print(json.load(open("credits.json"))["sequence"])'))"
+          SEQUENCE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sequence"])' "$CREDITS_FILE")"
+          git commit -m "Sign credits list (sequence $SEQUENCE)"
           git push origin "HEAD:$GITHUB_REF_NAME"

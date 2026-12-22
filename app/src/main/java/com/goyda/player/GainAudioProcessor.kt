@@ -22,11 +22,13 @@ internal class GainAudioProcessor : BaseAudioProcessor() {
         set(value) { field = value.coerceIn(0f, MAX_BOOST) }
 
     private var isFloat = false
+    private var canProcess = true
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
-            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
-        }
+        // Не каждый декодер/телефон отдаёт PCM 16-bit или float.
+        // Неизвестный PCM-формат пропускаем без изменения, а не валим весь playback.
+        canProcess = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
+            inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         return inputAudioFormat
     }
@@ -36,7 +38,7 @@ internal class GainAudioProcessor : BaseAudioProcessor() {
         val order = ByteOrder.nativeOrder()
         val src = inputBuffer.order(order)
         val out = replaceOutputBuffer(src.remaining()).order(order)
-        if (g == 1f) {
+        if (!canProcess || g == 1f) {
             out.put(src)
         } else if (isFloat) {
             while (src.remaining() >= 4) {

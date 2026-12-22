@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest build for this branch; cancel older queued/running attempts.
+concurrency:
+  group: goyda-player-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,11 +51,8 @@ jobs:
           LIVE_SRC="app/src/main/java/com/goyda/player"
           test -f "$BASE_SRC/PlaybackService.kt" || { echo "0.7.21 PlaybackService.kt missing"; exit 1; }
           cp "$BASE_SRC/PlaybackService.kt" "$LIVE_SRC/PlaybackService.kt"
-          if [[ -f "$BASE_SRC/GainAudioProcessor.kt" ]]; then
-            cp "$BASE_SRC/GainAudioProcessor.kt" "$LIVE_SRC/GainAudioProcessor.kt"
-          else
-            rm -f "$LIVE_SRC/GainAudioProcessor.kt"
-          fi
+          # Keep the current fixed GainAudioProcessor.kt. The 0.7.21 copy
+          # contains the self-copy bug reported in ERROR_CODE_FAILED_RUNTIME_CHECK.
           echo "Restored playback engine from $ARCHIVE"
           sha256sum "$LIVE_SRC/PlaybackService.kt"
           if [[ -f "$LIVE_SRC/GainAudioProcessor.kt" ]]; then sha256sum "$LIVE_SRC/GainAudioProcessor.kt"; fi

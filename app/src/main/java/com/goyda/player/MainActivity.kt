@@ -1062,7 +1062,8 @@ class MainActivity : AppCompatActivity() {
         drawerHeaderContainer.addView(label("♫", 28f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
         drawerHeaderContainer.addView(label("Goyda Player", 22f, COLOR_ORANGE_DARK).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, dp(6), 0, 0) })
         drawerHeaderContainer.addView(label("Твоя музыкальная библиотека", 13f, COLOR_MUTED).apply { setPadding(0, dp(3), 0, 0) })
-        drawer.addView(drawerHeaderContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(156)))
+        drawerHeaderContainer.addView(label("МУЗЫКА ИДЁТ НА РАЗГОН", 10f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(7), 0, 0); letterSpacing = 0.12f })
+        drawer.addView(drawerHeaderContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(168)))
 
         val menuScroll = ScrollView(this)
         val menuItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1079,11 +1080,11 @@ class MainActivity : AppCompatActivity() {
             "♡" to "Избранное",
             "≡" to "Очередь",
             "♫" to "Плейлист по умолчанию",
-            "☷" to "Мои плейлисты",
-            "⚙" to "Настройки внешнего вида",
-            "⧉" to "Поиск копий музыки",
-            "◷" to "История прослушиваний",
-            "▥" to "Музыкальная статистика",
+            "☷" to "Мои сборники",
+            "⚙" to "Стиль гойды",
+            "⧉" to "Охота на копии",
+            "◷" to "Летопись прослушиваний",
+            "▥" to "Статистика разгона",
             "⊘" to "Чёрный список песен",
             "✦" to "Музыкальные инструменты",
             "♫" to "Настройки воспроизведения",
@@ -1217,7 +1218,7 @@ class MainActivity : AppCompatActivity() {
     private fun showCastingScreen() {
         currentScreen = SCREEN_GROUPS
         contentHost.removeAllViews()
-        toolbarTitle.text = "Трансляция музыки"
+        toolbarTitle.text = "Разгон на устройства"
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2431,7 +2432,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(lyricsButton, matchWidth())
 
         val bottomInfo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        status = label("Готов к воспроизведению", 12f, COLOR_MUTED)
+        status = label("Готов к разгону", 12f, COLOR_MUTED)
         bottomInfo.addView(status, LinearLayout.LayoutParams(0, dp(32), 1f))
         bottomInfo.addView(label("x${String.format(Locale.US, "%.2f", speed)}", 12f, COLOR_MUTED))
         body.addView(bottomInfo, matchWidth())
@@ -2614,7 +2615,7 @@ class MainActivity : AppCompatActivity() {
         contentDescription = when (textValue) {
             "|◀" -> "Предыдущий трек"
             "▶|" -> "Следующий трек"
-            "▶", "Ⅱ" -> "Воспроизведение или пауза"
+            "▶", "Ⅱ" -> "ПОГНАЛИ! Воспроизвести или поставить на паузу"
             "↻", "↻¹", "↻̸" -> "Режим повтора"
             "⤨" -> "Гойда-микс"
             else -> textValue
@@ -2652,7 +2653,7 @@ class MainActivity : AppCompatActivity() {
         val activeName = activeCustomPlaylistName
         val options = when {
             activeAutoPlaylistName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Массовое редактирование тегов")
-            activeName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Добавить песни", "Переименовать плейлист", "Удалить плейлист", "Массовое редактирование тегов")
+            activeName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Добавить песни", "Переименовать подборку", "Удалить плейлист", "Массовое редактирование тегов")
             else -> arrayOf("Гойда-микс", "Повтор плейлиста", "Сканировать новые песни", "Информация о песне", "Массовое редактирование тегов")
         }
         AlertDialog.Builder(this).setItems(options) { _, which ->
@@ -2854,7 +2855,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun createCustomPlaylist() {
         val field = EditText(this).apply { hint = "Название плейлиста"; setSingleLine(true) }
-        AlertDialog.Builder(this).setTitle("Новый плейлист").setView(field)
+        AlertDialog.Builder(this).setTitle("Новая подборка").setView(field)
             .setNegativeButton("Отмена", null).setPositiveButton("Создать", null).show().apply {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val name = field.text.toString().trim()
@@ -2893,7 +2894,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deleteCustomPlaylist(name: String) {
-        AlertDialog.Builder(this).setTitle("Удалить плейлист?")
+        AlertDialog.Builder(this).setTitle("Удалить подборку?")
             .setMessage("Плейлист «$name» будет удалён. Музыкальные файлы останутся на телефоне.")
             .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
                 customPlaylists.remove(name)
@@ -2913,7 +2914,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val names = customPlaylists.keys.toList()
-        AlertDialog.Builder(this).setTitle("Добавить в плейлист").setItems(names.toTypedArray()) { _, which ->
+        AlertDialog.Builder(this).setTitle("Закинуть в плейлист").setItems(names.toTypedArray()) { _, which ->
             val target = customPlaylists[names[which]] ?: return@setItems
             val uri = track.uri.toString()
             if (!target.contains(uri)) target.add(uri)

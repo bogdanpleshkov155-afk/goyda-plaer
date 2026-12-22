@@ -203,9 +203,34 @@ class CreditsActivity : Activity() {
 
     private fun authorLogin() {
         if (isAuthor) { render(); return }
-        val input = EditText(this).apply { hint = "GitHub fine-grained token (Contents: Read and write)"; setSingleLine(true); inputType = 129 }
+        val input = EditText(this).apply {
+            hint = "GitHub fine-grained token"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isLongClickable = true
+            setTextIsSelectable(true)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(input)
+            addView(Button(this@CreditsActivity).apply {
+                text = "Вставить из буфера обмена"
+                setOnClickListener {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val clip = clipboard.primaryClip
+                    val pasted = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this@CreditsActivity)?.toString() else null
+                    if (!pasted.isNullOrBlank()) {
+                        input.setText(pasted.trim())
+                        input.setSelection(input.text.length)
+                    } else {
+                        note.text = "Буфер обмена пуст. Скопируй токен в GitHub и нажми эту кнопку ещё раз."
+                    }
+                }
+            })
+        }
         AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
-            .setView(input).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
+            .setView(panel).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
                 val token = input.text.toString().trim()
                 if (token.isBlank()) return@setPositiveButton
                 note.text = "Проверяем права GitHub…"

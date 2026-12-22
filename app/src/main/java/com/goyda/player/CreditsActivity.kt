@@ -221,6 +221,13 @@ class CreditsActivity : Activity() {
     }
 
     private fun checkAuthor(token: String): String {
+        // A repository collaborator is not automatically a credits editor.
+        // Require the exact owner account supplied by the project owner.
+        val account = request("GET", "https://api.github.com/user", token)
+        val login = account.optString("login")
+        if (!login.equals("bogdanpleshkov155-afk", ignoreCase = true)) {
+            return "войти может только GitHub-аккаунт bogdanpleshkov155-afk"
+        }
         val repo = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer", token)
         val permissions = repo.optJSONObject("permissions")
         if (permissions?.optBoolean("push") != true) return "у аккаунта нет права push в репозиторий"

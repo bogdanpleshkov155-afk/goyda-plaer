@@ -19,7 +19,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** Public list is read-only. Author mode requires a valid token with access to the private repository; write permission is checked by GitHub when publishing. */
+/** Public list is read-only. Author editing is enabled only after GitHub confirms push permission. */
 class CreditsActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
@@ -221,15 +221,12 @@ class CreditsActivity : Activity() {
     }
 
     private fun checkAuthor(token: String): String {
-        // Fine-grained PAT responses do not reliably include the legacy
-        // repository.permissions.push field. Verify the token and its access
-        // to the selected private repository instead.
-        val account = request("GET", "https://api.github.com/user", token)
-        if (account.optString("login").isBlank()) return "GitHub не подтвердил аккаунт для этого токена"
-        request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer", token)
+        val repo = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer", token)
+        val permissions = repo.optJSONObject("permissions")
+        if (permissions?.optBoolean("push") != true) return "у аккаунта нет права push в репозиторий"
         val file = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/credits.json", token)
         remoteSha = file.optString("sha").takeIf { it.isNotBlank() }
-        return if (remoteSha != null) "OK" else "GitHub не вернул credits.json"
+        return if (remoteSha != null) "OK" else "не найден credits.json"
     }
 
     private fun publish() {
@@ -283,16 +280,7 @@ class CreditsActivity : Activity() {
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val detail = try { JSONObject(response).optString("message") } catch (_: Exception) { response.take(160) }
-                val explanation = when (code) {
-                    401 -> "токен недействителен или истёк"
-                    403 -> "GitHub запретил операцию. Для публикации нужен Contents: Read and write именно для goyda-plaer. $detail"
-                    404 -> "репозиторий или credits.json недоступен этому токену"
-                    else -> "GitHub HTTP $code: $detail"
-                }
-                throw IllegalStateException(explanation)
-            }
+            if (code !in 200..299) throw IllegalStateException("GitHub HTTP $code: ${response.take(240)}")
             return if (response.isBlank()) JSONObject() else JSONObject(response)
         } finally { c.disconnect() }
     }

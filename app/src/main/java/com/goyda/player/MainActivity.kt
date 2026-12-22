@@ -2990,6 +2990,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
         try {
+            lastPlaybackError = null
+            getSharedPreferences("playback_debug", MODE_PRIVATE).edit()
+                .remove("last_error")
+                .remove("last_event")
+                .apply()
             val items = ordered.map(::mediaItemFor)
             player.setMediaItems(items, index, 0L)
             player.prepare()
@@ -3843,12 +3848,19 @@ class MainActivity : AppCompatActivity() {
                             status.text = "Гойда играет 🎵"
                         }
                         if (::status.isInitialized && playbackState == Player.STATE_IDLE && controller?.playWhenReady == true) {
-                            val previous = lastPlaybackError
-                            status.text = if (previous != null) {
-                                "Плеер перешёл в IDLE после ошибки: " + previous
-                            } else {
-                                "Плеер перешёл в IDLE без PlaybackException. playWhenReady=" + controller?.playWhenReady + ", items=" + controller?.mediaItemCount + ", index=" + controller?.currentMediaItemIndex + ", uri=" + controller?.currentMediaItem?.localConfiguration?.uri
+                            val debug = getSharedPreferences("playback_debug", MODE_PRIVATE)
+                            val serviceError = debug.getString("last_error", null)
+                            val serviceEvent = debug.getString("last_event", null)
+                            val previous = lastPlaybackError ?: serviceError
+                            status.text = buildString {
+                                append(if (previous != null) "Ошибка воспроизведения: $previous" else "Плеер перешёл в IDLE без PlaybackException")
+                                append("; playWhenReady=${controller?.playWhenReady}")
+                                append("; items=${controller?.mediaItemCount}")
+                                append("; index=${controller?.currentMediaItemIndex}")
+                                append("; uri=${controller?.currentMediaItem?.localConfiguration?.uri}")
+                                if (serviceEvent != null) append("; событие сервиса: $serviceEvent")
                             }
+                            android.util.Log.e("GoydaPlayback", status.text.toString())
                         }
                     }
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -3878,6 +3890,10 @@ class MainActivity : AppCompatActivity() {
                             .map { it.javaClass.simpleName + ": " + (it.localizedMessage ?: it.message.orEmpty()) }
                             .joinToString(" <- ")
                         lastPlaybackError = error.errorCodeName + " | " + chain
+                        getSharedPreferences("playback_debug", MODE_PRIVATE).edit()
+                            .putString("last_error", lastPlaybackError)
+                            .putLong("last_error_at", System.currentTimeMillis())
+                            .apply()
                         android.util.Log.e("GoydaPlayback", "Media3 playback error: " + lastPlaybackError, error)
                         if (::status.isInitialized) {
                             status.text = "Ошибка воспроизведения (" + error.errorCodeName + "): " + chain

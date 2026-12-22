@@ -57,8 +57,23 @@ jobs:
           test -f app/src/main/java/com/goyda/player/MainActivity.kt
           grep -q 'versionName = "0.8.1"' app/build.gradle.kts
           grep -q 'versionCode = 66' app/build.gradle.kts
+          grep -q 'setSingleLine(true);' app/src/main/java/com/goyda/player/CreditsActivity.kt
+          ! grep -q 'singleLine = true;' app/src/main/java/com/goyda/player/CreditsActivity.kt
 
-          echo "Исходники 0.8.1 восстановлены из проверенного архива."
+          # The source archive predates this Kotlin compatibility fix.
+          # Apply it after extraction so every clean CI run builds the corrected source.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/goyda/player/CreditsActivity.kt")
+          source = p.read_text(encoding="utf-8")
+          if "singleLine = true;" in source:
+              source = source.replace("singleLine = true;", "setSingleLine(true);")
+              p.write_text(source, encoding="utf-8")
+          if "setSingleLine(true);" not in p.read_text(encoding="utf-8"):
+              raise SystemExit("CreditsActivity single-line fix was not applied")
+          PY
+
+          echo "Исходники 0.8.1 восстановлены и исправлены для Kotlin."
 
       - name: Commit restored Android sources to main
         shell: bash

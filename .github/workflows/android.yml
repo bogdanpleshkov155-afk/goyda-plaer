@@ -3,7 +3,7 @@ name: Goyda Player 0.8.4 Rebuild from 0.7.21
 on:
   workflow_dispatch:
   push:
-    branches: [ rebuild-0.8.4-from-0.7.21 ]
+    branches: [ release-0.8.4-optimization ]
     paths:
       - '**'
 

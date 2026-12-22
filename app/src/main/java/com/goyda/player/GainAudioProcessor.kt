@@ -39,7 +39,13 @@ internal class GainAudioProcessor : BaseAudioProcessor() {
         val src = inputBuffer.order(order)
         val out = replaceOutputBuffer(src.remaining()).order(order)
         if (!canProcess || g == 1f) {
-            out.put(src)
+            // BaseAudioProcessor may hand us the same ByteBuffer instance as both
+            // input and output. ByteBuffer.put(self) throws
+            // IllegalArgumentException("The source buffer is this buffer").
+            // Stage the bytes first so pass-through is safe even for that case.
+            val passthrough = ByteArray(src.remaining())
+            src.get(passthrough)
+            out.put(passthrough)
         } else if (isFloat) {
             while (src.remaining() >= 4) {
                 out.putFloat(softClip(src.getFloat() * g))

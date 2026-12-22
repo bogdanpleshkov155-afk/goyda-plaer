@@ -256,7 +256,7 @@ class CreditsActivity : Activity() {
         val repo = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer", token)
         val permissions = repo.optJSONObject("permissions")
         if (permissions?.optBoolean("push") != true) return "у аккаунта нет права push в репозиторий"
-        val file = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/credits.json", token)
+        val file = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/app/src/main/assets/credits.json", token)
         remoteSha = file.optString("sha").takeIf { it.isNotBlank() }
         return if (remoteSha != null) "OK" else "не найден credits.json"
     }
@@ -272,7 +272,7 @@ class CreditsActivity : Activity() {
         io.execute {
             var publishedSequence = -1
             val result = try {
-                val current = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/credits.json", token)
+                val current = request("GET", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/app/src/main/assets/credits.json", token)
                 val sha = current.optString("sha").takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("GitHub не вернул SHA текущего файла")
                 val encoded = current.optString("content").replace("\n", "").trim()
@@ -286,7 +286,7 @@ class CreditsActivity : Activity() {
                 val bytes = (snapshot.toString(2) + "\n").toByteArray(Charsets.UTF_8)
                 val body = JSONObject().put("message", "Update credits list (sequence $publishedSequence)")
                     .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("sha", sha)
-                request("PUT", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/credits.json", token, body)
+                request("PUT", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/app/src/main/assets/credits.json", token, body)
                 "OK"
             } catch (e: Exception) { e.message ?: "Ошибка публикации" }
             runOnUiThread {

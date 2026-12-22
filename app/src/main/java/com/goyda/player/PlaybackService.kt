@@ -1,6 +1,9 @@
 package com.goyda.player
 
 import android.app.PendingIntent
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.AudioAttributes as PlatformAudioAttributes
 import android.content.Context
 import android.content.ContentUris
 import android.net.Uri
@@ -50,6 +53,47 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private var librarySession: MediaLibrarySession? = null
+    private lateinit var audioManager: AudioManager
+    private var audioFocusRequest: AudioFocusRequest? = null
+    @Volatile private var hasAudioFocus = false
+    @Volatile private var resumeAfterFocusGain = false
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasAudioFocus = true
+                val shouldResume = resumeAfterFocusGain
+                resumeAfterFocusGain = false
+                if (shouldResume) transitionPlayer?.play()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                val wasPlaying = transitionPlayer?.playWhenReady == true
+                resumeAfterFocusGain = wasPlaying
+                transitionPlayer?.pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                hasAudioFocus = false
+                resumeAfterFocusGain = false
+                transitionPlayer?.pause()
+                abandonAudioFocus()
+            }
+        }
+    }
+
+    private fun requestAudioFocus(): Boolean {
+        if (hasAudioFocus) return true
+        val request = audioFocusRequest ?: return false
+        val result = audioManager.requestAudioFocus(request)
+        hasAudioFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        return hasAudioFocus
+    }
+
+    private fun abandonAudioFocus() {
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        hasAudioFocus = false
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var transitionPlayer: ExoPlayer? = null
     private var crossfadePlayer: ExoPlayer? = null
@@ -340,6 +384,16 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val platformAudioAttributes = PlatformAudioAttributes.Builder()
+            .setUsage(PlatformAudioAttributes.USAGE_MEDIA)
+            .setContentType(PlatformAudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(platformAudioAttributes)
+            .setOnAudioFocusChangeListener(audioFocusListener, handler)
+            .setWillPauseWhenDucked(true)
+            .build()
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -400,6 +454,13 @@ class PlaybackService : MediaLibraryService() {
                     replayGainMultiplier = readReplayGain(metadata) ?: 1f
                     // Во время передачи громкостью управляет переход, а не метаданные.
                     if (!handoffPending) applyReplayGain(player)
+                }
+            }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) {
+                    if (!requestAudioFocus()) player.pause()
+                } else if (!resumeAfterFocusGain) {
+                    abandonAudioFocus()
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) = sendWidgetUpdate(player)
@@ -551,6 +612,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        abandonAudioFocus()
         librarySession?.run {
             player.release()
             release()

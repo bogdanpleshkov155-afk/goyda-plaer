@@ -1002,8 +1002,43 @@ class MainActivity : AppCompatActivity() {
         showPlayerScreen()
     }
 
+    private fun goydaText(value: String): String = when (value) {
+        "Goyda Player" -> "ГОЙДА • ПЛЕЕР"
+        "Твоя музыкальная библиотека" -> "Твоя музыка. Твоя гойда."
+        "Главный экран" -> "ШТАБ ГОЙДЫ"
+        "Воспроизведение" -> "ПОГНАЛИ — ПЛЕЕР"
+        "Сканировать новые песни" -> "Найти новую гойду"
+        "Показать ещё" -> "Ещё гойды"
+        "Случайная песня" -> "Гойда судьбы"
+        "Перемешать" -> "Гойда-микс"
+        "Поиск по плейлисту" -> "Найти гойду в плейлисте"
+        "Найти песню или исполнителя" -> "Найти гойду или исполнителя"
+        "Плейлисты исполнителей и мои" -> "Плейлисты: фирменные и мои"
+        "Звуковые эффекты" -> "Звуковая лаборатория"
+        "Закладки" -> "Музыкальные закладки"
+        "Очередь" -> "Очередь разгона"
+        "Внешний вид" -> "Стиль нашей гойды"
+        "Настройка меню" -> "Настройка штаба"
+        "Действия жестов" -> "Жесты гойды"
+        "Копии музыки" -> "Охота на музыкальные копии"
+        "Копии и M3U" -> "Копии и плейлисты M3U"
+        "Удалить выбранные копии" -> "Убрать выбранные копии"
+        "Автоматически отметить вероятные копии" -> "Отметить подозрительные копии"
+        "Снять все отметки" -> "Очистить выбор"
+        "Проверить копии" -> "Начать охоту на копии"
+        "Все настройки и оформление экспортированы." -> "Весь фирменный стиль и настройки сохранены в экспорт."
+        "Профили оформления экспортированы." -> "Фирменные образы экспортированы."
+        "Общий фон приложения сохранён." -> "Фон всей гойды сохранён."
+        "Фоновое изображение плеера сохранено." -> "Фон плеера сохранён. Гойда выглядит мощно."
+        "Разреши доступ к аудиофайлам, чтобы найти гойду." -> "Дай доступ к музыке — и найдём всю гойду."
+        "Сначала найди гойду в музыкальной библиотеке." -> "Сначала найди музыку в библиотеке — без неё разгонять нечего."
+        "Сначала включи песню в плеере." -> "Сначала включи гойду в плеере."
+        "Сначала включи песню, которой хочешь поделиться." -> "Сначала включи гойду, которой хочешь поделиться."
+        else -> value
+    }
+
     private fun label(textValue: String, size: Float, color: Int): TextView = TextView(this).apply {
-        text = textValue
+        text = goydaText(textValue)
         textSize = size
         setTextColor(color)
         gravity = Gravity.CENTER_VERTICAL
@@ -1543,7 +1578,7 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(18)
         currentScreen = SCREEN_GROUPS
         activeArtistFilter = null
-        toolbarTitle.text = "Воспроизведение"
+        toolbarTitle.text = goydaText("Воспроизведение")
         contentHost.removeAllViews()
         val prefs = getSharedPreferences("playback_audio", MODE_PRIVATE)
         val body = LinearLayout(this).apply {
@@ -1600,7 +1635,7 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(19)
         currentScreen = SCREEN_GROUPS
         activeArtistFilter = null
-        toolbarTitle.text = "Главный экран"
+        toolbarTitle.text = goydaText("Главный экран")
         contentHost.removeAllViews()
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         val body = LinearLayout(this).apply {
@@ -1714,7 +1749,7 @@ class MainActivity : AppCompatActivity() {
     private fun showDrawerMenuSettings() {
         setActiveDrawerItem(22)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Настройка меню"
+        toolbarTitle.text = goydaText("Настройка меню")
         contentHost.removeAllViews()
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         val body = LinearLayout(this).apply {
@@ -1813,7 +1848,7 @@ class MainActivity : AppCompatActivity() {
     private fun showGestureSettings() {
         setActiveDrawerItem(19)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Действия жестов"
+        toolbarTitle.text = goydaText("Действия жестов")
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
@@ -1891,7 +1926,7 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(12)
         currentScreen = SCREEN_GROUPS
         activeArtistFilter = null
-        toolbarTitle.text = "Внешний вид"
+        toolbarTitle.text = goydaText("Внешний вид")
         contentHost.removeAllViews()
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         val body = LinearLayout(this).apply {
@@ -1999,7 +2034,7 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(13)
         currentScreen = SCREEN_GROUPS
         activeArtistFilter = null
-        toolbarTitle.text = "Копии музыки"
+        toolbarTitle.text = goydaText("Копии музыки")
         contentHost.removeAllViews()
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.TRANSPARENT) }
@@ -2225,7 +2260,7 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(0)
         currentScreen = SCREEN_PLAYER
         activeArtistFilter = null
-        toolbarTitle.text = "Goyda Player"
+        toolbarTitle.text = goydaText("Goyda Player")
         contentHost.removeAllViews()
 
         val playerSurface = try { Color.parseColor(themePrefs.getString("player_surface_hex", "") ?: "") } catch (_: Exception) { COLOR_WHITE }
@@ -2460,7 +2495,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(heading, matchWidth())
 
         searchField = EditText(this).apply {
-            hint = "Поиск по плейлисту"
+            hint = goydaText("Поиск по плейлисту")
             isSingleLine = true
             textSize = 14f
             setTextColor(COLOR_DARK)
@@ -2488,7 +2523,7 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(list)
         body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         showMoreButton = Button(this).apply {
-            text = "Показать ещё"
+            text = goydaText("Показать ещё")
             isAllCaps = false
             backgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
             setTextColor(COLOR_ON_ACCENT)
@@ -2496,7 +2531,7 @@ class MainActivity : AppCompatActivity() {
         }
         body.addView(showMoreButton, matchWidth())
         scanButton = Button(this).apply {
-            text = "Сканировать новые песни"
+            text = goydaText("Сканировать новые песни")
             isAllCaps = false
             backgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
             setTextColor(COLOR_ON_ACCENT)
@@ -2563,7 +2598,7 @@ class MainActivity : AppCompatActivity() {
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(52), 1f)
 
     private fun control(textValue: String, size: Float, action: () -> Unit): TextView = TextView(this).apply {
-        text = textValue
+        text = goydaText(textValue)
         textSize = size
         gravity = Gravity.CENTER
         setTextColor(COLOR_DARK)
@@ -2901,7 +2936,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(18), dp(8), dp(18), dp(4))
         }
         val search = EditText(this).apply {
-            hint = "Найти песню или исполнителя"
+            hint = goydaText("Найти песню или исполнителя")
             isSingleLine = true
             setTextColor(COLOR_DARK)
             setHintTextColor(COLOR_MUTED)

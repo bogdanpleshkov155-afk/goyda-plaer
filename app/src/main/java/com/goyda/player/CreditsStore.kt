@@ -19,8 +19,8 @@ import java.security.spec.X509EncodedKeySpec
 internal object CreditsStore {
     /** Публичный ключ в DER/Base64. Пусто — удалённые обновления отключены, показывается встроенный список. */
     const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErv6vaf3ci4GKkdYXR1fqGrWKNncUvZcB5CYyIq6pv66z2PjL2cfM95tiKKNGwfYMfLwo6Jm7/ifkajWxGmvoLw=="
-    const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/credits.json"
-    const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/credits.json.sig"
+    const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json"
+    const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json.sig"
     private const val MAX_BYTES = 512 * 1024
     private const val CACHE_JSON = "credits_cache.json"
     private const val CACHE_SIG = "credits_cache.sig"

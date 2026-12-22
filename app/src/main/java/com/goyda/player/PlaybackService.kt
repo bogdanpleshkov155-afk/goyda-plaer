@@ -94,6 +94,41 @@ class PlaybackService : MediaLibraryService() {
         hasAudioFocus = false
     }
 
+    private fun recordPlaybackDiagnostic(event: String, player: Player, error: Throwable? = null) {
+        val state = when (player.playbackState) {
+            Player.STATE_IDLE -> "IDLE"
+            Player.STATE_BUFFERING -> "BUFFERING"
+            Player.STATE_READY -> "READY"
+            Player.STATE_ENDED -> "ENDED"
+            else -> player.playbackState.toString()
+        }
+        val cause = error?.let {
+            generateSequence<Throwable>(it) { current -> current.cause }
+                .take(8)
+                .joinToString(" <- ") { current ->
+                    current.javaClass.simpleName + ": " + (current.localizedMessage ?: current.message.orEmpty())
+                }
+        }
+        val snapshot = "event=$event; state=$state; playWhenReady=${player.playWhenReady}; " +
+            "suppression=${player.playbackSuppressionReason}; items=${player.mediaItemCount}; " +
+            "index=${player.currentMediaItemIndex}; uri=${player.currentMediaItem?.localConfiguration?.uri}" +
+            (cause?.let { "; cause=$it" } ?: "")
+        val prefs = getSharedPreferences("playback_debug", MODE_PRIVATE)
+        val edit = prefs.edit()
+            .putString("last_event", snapshot)
+            .putLong("last_event_at", System.currentTimeMillis())
+        if (error != null) {
+            edit.putString("last_error", cause ?: error.toString())
+                .putLong("last_error_at", System.currentTimeMillis())
+        }
+        edit.apply()
+        if (error != null) {
+            android.util.Log.e("GoydaPlaybackService", snapshot, error)
+        } else {
+            android.util.Log.i("GoydaPlaybackService", snapshot)
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var transitionPlayer: ExoPlayer? = null
     private var crossfadePlayer: ExoPlayer? = null
@@ -457,14 +492,27 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                recordPlaybackDiagnostic("playWhenReadyChanged(reason=$reason)", player)
                 if (playWhenReady) {
-                    if (!requestAudioFocus()) player.pause()
+                    if (!requestAudioFocus()) {
+                        recordPlaybackDiagnostic("audioFocusDenied", player)
+                        player.pause()
+                    }
                 } else if (!resumeAfterFocusGain) {
                     abandonAudioFocus()
                 }
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) = sendWidgetUpdate(player)
-            override fun onPlaybackStateChanged(playbackState: Int) = sendWidgetUpdate(player)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                recordPlaybackDiagnostic("isPlayingChanged($isPlaying)", player)
+                sendWidgetUpdate(player)
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                recordPlaybackDiagnostic("playbackStateChanged($playbackState)", player)
+                sendWidgetUpdate(player)
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                recordPlaybackDiagnostic("onPlayerError(${error.errorCodeName})", player, error)
+            }
         })
         val transitionTick = object : Runnable {
             override fun run() {

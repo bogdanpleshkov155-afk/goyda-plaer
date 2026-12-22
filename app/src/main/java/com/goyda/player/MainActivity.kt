@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var controllerFuture: ListenableFuture<MediaController>
 
     private var controller: MediaController? = null
+    // A tap made while Media3 is still connecting must not be silently discarded.
+    private var pendingPlayback: Pair<List<Track>, Track>? = null
     private val tracks = mutableListOf<Track>()
     private val cachedScanByUri = mutableMapOf<String, Track>()
     private var lastScanCache: List<Track> = emptyList()
@@ -2980,14 +2982,24 @@ class MainActivity : AppCompatActivity() {
             if (blacklistedUris.contains(selectedTrack.uri.toString())) status.text = "Эта песня находится в чёрном списке."
             return
         }
-        val items = ordered.map(::mediaItemFor)
-        controller?.let { player ->
+        val player = controller
+        if (player == null) {
+            pendingPlayback = ordered to selectedTrack
+            if (::status.isInitialized) status.text = "Подключаю аудиодвижок… Запуск песни будет выполнен автоматически."
+            return
+        }
+        try {
+            val items = ordered.map(::mediaItemFor)
             player.setMediaItems(items, index, 0L)
             player.prepare()
+            player.playWhenReady = true
             player.play()
+            showPlayerScreen()
+            updateNowPlaying()
+            if (::status.isInitialized) status.text = "Загружаю: ${selectedTrack.title}"
+        } catch (e: Exception) {
+            if (::status.isInitialized) status.text = "Не удалось запустить «${selectedTrack.title}»: ${e.localizedMessage ?: e.javaClass.simpleName}"
         }
-        showPlayerScreen()
-        updateNowPlaying()
     }
 
     private fun playPlaylistTrack(track: Track) {
@@ -3823,8 +3835,26 @@ class MainActivity : AppCompatActivity() {
                     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                         updateShuffleButton(shuffleModeEnabled)
                     }
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        updateNowPlaying()
+                        if (::status.isInitialized && playbackState == Player.STATE_READY && controller?.isPlaying == true) {
+                            status.text = "Гойда играет 🎵"
+                        }
+                    }
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        if (::status.isInitialized) {
+                            val detail = error.cause?.localizedMessage ?: error.localizedMessage ?: error.errorCodeName
+                            status.text = "Ошибка воспроизведения (${error.errorCodeName}): $detail"
+                        }
+                    }
                 })
-                if (tracks.isNotEmpty() && controller?.mediaItemCount == 0) prepareQueue()
+                val queuedTap = pendingPlayback
+                if (queuedTap != null) {
+                    pendingPlayback = null
+                    playTrackList(queuedTap.first, queuedTap.second)
+                } else if (tracks.isNotEmpty() && controller?.mediaItemCount == 0) {
+                    prepareQueue()
+                }
                 updateNowPlaying()
                 updateRepeatButton()
                 updateShuffleButton()
@@ -5414,7 +5444,7 @@ class MainActivity : AppCompatActivity() {
         if (tracks.isEmpty()) return
         try {
             val items = tracks.map { track ->
-                MediaItem.Builder().setUri(track.uri).setMediaMetadata(
+                MediaItem.Builder().setMediaId(track.uri.toString()).setUri(track.uri).setMediaMetadata(
                     MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build()
                 ).build()
             }

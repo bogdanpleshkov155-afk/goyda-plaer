@@ -145,7 +145,8 @@ internal object ArtworkRepository {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth > 12000 || bounds.outHeight > 12000) return null
-        val sample = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 1400)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1400) sample *= 2
         return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
@@ -153,7 +154,8 @@ internal object ArtworkRepository {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth > 12000 || bounds.outHeight > 12000) return null
-        val sample = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 1400)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1400) sample *= 2
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 

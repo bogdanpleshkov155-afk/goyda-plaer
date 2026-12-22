@@ -65,7 +65,7 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.4"' app/build.gradle.kts
+          grep -q 'versionName = "0.8.5"' app/build.gradle.kts
           grep -q 'versionCode = 69' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"

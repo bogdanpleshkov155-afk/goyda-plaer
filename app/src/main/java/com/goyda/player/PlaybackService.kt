@@ -644,13 +644,22 @@ class PlaybackService : MediaLibraryService() {
             val bytes = retriever.embeddedPicture ?: return ""
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            val sample = max(1, min(bounds.outWidth, bounds.outHeight) / 256)
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-                ?: return ""
-            val file = File(cacheDir, "widget_cover.png")
-            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
-            return file.absolutePath
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                bounds.outWidth > 12000 || bounds.outHeight > 12000
+            ) return ""
+            var sample = 1
+            while (max(bounds.outWidth, bounds.outHeight) / sample > 256) sample *= 2
+            val bitmap = BitmapFactory.decodeByteArray(
+                bytes, 0, bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            ) ?: return ""
+            val file = File(cacheDir, "widget_cover_${uri.toString().hashCode()}.png")
+            try {
+                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                return file.absolutePath
+            } finally {
+                bitmap.recycle()
+            }
         } finally {
             retriever.release()
         }
@@ -670,6 +679,7 @@ class PlaybackService : MediaLibraryService() {
         crossfadePlayer = null
         librarySession = null
         audioSessionId = 0
+        coverExecutor.shutdownNow()
         super.onDestroy()
     }
 }

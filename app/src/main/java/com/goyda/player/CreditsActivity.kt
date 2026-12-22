@@ -40,11 +40,11 @@ class CreditsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
-        root.addView(TextView(this).apply { text = "Благодарности"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD })
+        root.addView(TextView(this).apply { text = "ЛЮДИ ГОЙДЫ"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD })
         note = TextView(this).apply { textSize = 12f; setPadding(0, dp(6), 0, dp(10)) }
         root.addView(note)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        actions.addView(Button(this).apply { text = "Режим автора / управление списком"; setOnClickListener { authorLogin() } })
+        actions.addView(Button(this).apply { text = "Режим создателя / управление списком"; setOnClickListener { authorLogin() } })
         root.addView(actions)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(content)
@@ -146,7 +146,7 @@ class CreditsActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (loaded == null) { note.text = "Не удалось загрузить список благодарностей."; return@runOnUiThread }
                 document = JSONObject(loaded.doc.toString())
-                note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
+                note.text = "Источник: ${loaded.source}. Список открыт для просмотра всем участникам гойды."
                 render()
             }
         }
@@ -172,8 +172,8 @@ class CreditsActivity : Activity() {
             content.addView(Button(this).apply { text = "+ Создать категорию"; setOnClickListener { editCategory(null) } })
             content.addView(Button(this).apply { text = "Импортировать JSON"; setOnClickListener { chooseImport() } })
             content.addView(Button(this).apply { text = "Экспортировать JSON"; setOnClickListener { chooseExport() } })
-            content.addView(Button(this).apply { text = if (isPublishing) "Публикуем…" else "Опубликовать изменения"; isEnabled = !isPublishing; setOnClickListener { publish() } })
-            content.addView(Button(this).apply { text = "Выйти из режима автора"; setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = "Режим автора выключен." } })
+            content.addView(Button(this).apply { text = if (isPublishing) "Отправляем в народ…" else "Выпустить обновление списка"; isEnabled = !isPublishing; setOnClickListener { publish() } })
+            content.addView(Button(this).apply { text = "Выйти из режима автора"; setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = "Режим создателя выключен." } })
         }
     }
 
@@ -196,7 +196,7 @@ class CreditsActivity : Activity() {
         }
         if (isAuthor) {
             block.addView(Button(this).apply { text = "Изменить участника"; setOnClickListener { editPerson(category, person, index) } })
-            block.addView(Button(this).apply { text = "Порядок участника"; setOnClickListener { personMenu(category, index) } })
+            block.addView(Button(this).apply { text = "Порядок участников"; setOnClickListener { personMenu(category, index) } })
         }
         content.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
@@ -204,7 +204,7 @@ class CreditsActivity : Activity() {
     private fun authorLogin() {
         if (isAuthor) { render(); return }
         val input = EditText(this).apply { hint = "GitHub fine-grained token (Contents: Read and write)"; setSingleLine(true); inputType = 129 }
-        AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
+        AlertDialog.Builder(this).setTitle("Доступ создателя").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
             .setView(input).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
                 val token = input.text.toString().trim()
                 if (token.isBlank()) return@setPositiveButton
@@ -213,7 +213,7 @@ class CreditsActivity : Activity() {
                     val result = try { checkAuthor(token) } catch (e: Exception) { e.message ?: "Ошибка GitHub" }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        if (result == "OK") { authorToken = token; isAuthor = true; note.text = "Режим автора включён. Изменения публикуются в GitHub и подписываются Actions."; render() }
+                        if (result == "OK") { authorToken = token; isAuthor = true; note.text = "Режим создателя активирован. Изменения отправляются в GitHub и проходят проверку подписи."; render() }
                         else note.text = "Нет доступа автора: $result"
                     }
                 }
@@ -313,7 +313,7 @@ class CreditsActivity : Activity() {
 
 
     private fun personMenu(category: JSONObject, index: Int) {
-        AlertDialog.Builder(this).setTitle("Порядок участника").setItems(arrayOf("Переместить выше", "Переместить ниже")) { _, which ->
+        AlertDialog.Builder(this).setTitle("Порядок участников").setItems(arrayOf("Переместить выше", "Переместить ниже")) { _, which ->
             val a = category.optJSONArray("people") ?: JSONArray()
             if (index !in 0 until a.length()) return@setItems
             val target = (index + if (which == 0) -1 else 1).coerceIn(0, a.length() - 1)

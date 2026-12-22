@@ -1,0 +1,72 @@
+name: Sign public credits list
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'credits.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sign-public-credits-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout latest credits list
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Verify signing key and create signature
+        env:
+          CREDITS_SIGNING_PRIVATE_KEY: ${{ secrets.CREDITS_SIGNING_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CREDITS_SIGNING_PRIVATE_KEY}" ]]; then
+            echo "::error::Missing repository Actions secret CREDITS_SIGNING_PRIVATE_KEY. Add the PEM-encoded P-256 private key matching CreditsStore.PUBLIC_KEY_B64."
+            exit 1
+          fi
+
+          printf '%s\n' "${CREDITS_SIGNING_PRIVATE_KEY}" > "$RUNNER_TEMP/credits-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/credits-signing-key.pem"
+          openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -noout
+
+          EXPECTED_PUBLIC_KEY='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErv6vaf3ci4GKkdYXR1fqGrWKNncUvZcB5CYyIq6pv66z2PjL2cfM95tiKKNGwfYMfLwo6Jm7/ifkajWxGmvoLw=='
+          ACTUAL_PUBLIC_KEY="$(openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -pubout -outform DER 2>/dev/null | base64 -w0)"
+          if [[ "$ACTUAL_PUBLIC_KEY" != "$EXPECTED_PUBLIC_KEY" ]]; then
+            echo "::error::The configured private key does not match CreditsStore.PUBLIC_KEY_B64. Refusing to publish an unusable signature."
+            exit 1
+          fi
+
+          test -s credits.json
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/credits-signing-key.pem" -out "$RUNNER_TEMP/credits.json.sig.bin" credits.json
+          base64 -w0 "$RUNNER_TEMP/credits.json.sig.bin" > credits.json.sig
+          printf '\n' >> credits.json.sig
+
+          # Verify the generated signature before publishing it.
+          openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -pubout -out "$RUNNER_TEMP/credits-public-key.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/credits-public-key.pem" -signature "$RUNNER_TEMP/credits.json.sig.bin" credits.json
+          rm -f "$RUNNER_TEMP/credits-signing-key.pem" "$RUNNER_TEMP/credits.json.sig.bin" "$RUNNER_TEMP/credits-public-key.pem"
+
+      - name: Publish signature beside credits.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add credits.json.sig
+          if git diff --cached --quiet; then
+            echo "Signature is already up to date."
+            exit 0
+          fi
+          git commit -m "Sign credits list (sequence $(python3 -c 'import json; print(json.load(open("credits.json"))["sequence"])'))"
+          git push origin "HEAD:$GITHUB_REF_NAME"

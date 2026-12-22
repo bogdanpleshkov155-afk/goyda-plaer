@@ -208,6 +208,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var waveformView: WaveformView
     private var audioVisualizerView: AudioVisualizerView? = null
     private var audioVisualizer: Visualizer? = null
+    @Volatile private var lastVisualizerUiUpdateAt = 0L
     private val homePrefs by lazy { getSharedPreferences("home_screen", MODE_PRIVATE) }
     private fun homeOption(key: String, default: Boolean = true): Boolean = homePrefs.getBoolean(key, default)
     private lateinit var currentTime: TextView
@@ -3798,7 +3799,10 @@ class MainActivity : AppCompatActivity() {
             visualizer.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(visualizer: Visualizer?, waveform: ByteArray?, samplingRate: Int) { }
                 override fun onFftDataCapture(visualizer: Visualizer?, fft: ByteArray?, samplingRate: Int) {
-                    if (fft == null) return
+                    if (fft == null || audioVisualizerView?.visibility != View.VISIBLE) return
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastVisualizerUiUpdateAt < 50L) return
+                    lastVisualizerUiUpdateAt = now
                     val levels = FloatArray(32)
                     for (bar in levels.indices) {
                         val start = 2 + bar * (fft.size - 2) / (levels.size * 2)
@@ -3815,7 +3819,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     runOnUiThread { audioVisualizerView?.update(levels) }
                 }
-            }, Visualizer.getMaxCaptureRate() / 2, false, true)
+            }, (Visualizer.getMaxCaptureRate() / 3).coerceAtLeast(8000), false, true)
             visualizer.enabled = true
             audioVisualizer = visualizer
         } catch (_: Exception) {

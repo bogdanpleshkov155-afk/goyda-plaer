@@ -32,66 +32,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Restore Android sources from the 0.8.1 archive
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          ARCHIVE="GoydaPlayer_0.8.1_CREDITS_EDITOR(1).zip"
-          test -f "$ARCHIVE" || {
-            echo "ОШИБКА: не найден архив $ARCHIVE"
-            echo "Содержимое корня репозитория:"
-            ls -la
-            exit 1
-          }
-
-          unzip -o "$ARCHIVE" \
-            'app/src/*' \
-            'app/build.gradle.kts' \
-            'build.gradle.kts' \
-            'settings.gradle.kts' \
-            'gradle.properties' \
-            -d "$GITHUB_WORKSPACE"
-
-          test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/java/com/goyda/player/MainActivity.kt
-          grep -q 'versionName = "0.8.1"' app/build.gradle.kts
-          grep -q 'versionCode = 66' app/build.gradle.kts
-          # The source archive predates this Kotlin compatibility fix.
-          # Apply it after extraction so every clean CI run builds the corrected source.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/goyda/player/CreditsActivity.kt")
-          source = p.read_text(encoding="utf-8")
-          if "singleLine = true;" in source:
-              source = source.replace("singleLine = true;", "setSingleLine(true);")
-              p.write_text(source, encoding="utf-8")
-          if "setSingleLine(true);" not in p.read_text(encoding="utf-8"):
-              raise SystemExit("CreditsActivity single-line fix was not applied")
-          PY
-
-          grep -q 'setSingleLine(true);' app/src/main/java/com/goyda/player/CreditsActivity.kt
-          ! grep -q 'singleLine = true;' app/src/main/java/com/goyda/player/CreditsActivity.kt
-
-          echo "Исходники 0.8.1 восстановлены и исправлены для Kotlin."
-
-      - name: Commit restored Android sources to main
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts gradle.properties
-          if git diff --cached --quiet; then
-            echo "Исходники уже восстановлены в репозитории."
-          else
-            git commit -m "Restore Goyda Player 0.8.1 Android sources [skip ci]"
-            git push origin HEAD:main
-            echo "Исходники сохранены в main."
-          fi
-
+      # Android sources are versioned directly in main. Do not extract the
+      # bootstrap ZIP here: doing so would overwrite subsequent source fixes.
       - name: Validate project files and version
         shell: bash
         run: |

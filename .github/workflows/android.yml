@@ -34,12 +34,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GoydaPlayer_0.7.21_FINAL_WORK_7.zip"
-          if [[ ! -f "$ARCHIVE" ]]; then
-            echo "ОШИБКА: в корне репозитория нет файла $ARCHIVE"
-            find . -maxdepth 3 -type f | sort | head -200
+          ARCHIVE="$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.7.21_FINAL_WORK_7*.zip' -printf '%f\n' | sort | head -n1)"
+          if [[ -z "$ARCHIVE" ]]; then
+            echo "ОШИБКА: в корне репозитория нет архива GoydaPlayer_0.7.21_FINAL_WORK_7*.zip"
+            find . -maxdepth 1 -type f | sort | head -200
             exit 1
           fi
+          echo "Используется архив: $ARCHIVE"
           unzip -t "$ARCHIVE"
           PROJECT_DIR="$RUNNER_TEMP/goyda-source"
           mkdir -p "$PROJECT_DIR"

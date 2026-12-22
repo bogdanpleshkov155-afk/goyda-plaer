@@ -3895,8 +3895,46 @@ class MainActivity : AppCompatActivity() {
                             .putLong("last_error_at", System.currentTimeMillis())
                             .apply()
                         android.util.Log.e("GoydaPlayback", "Media3 playback error: " + lastPlaybackError, error)
+                        val detail = buildString {
+                            appendLine("Код Media3: ${error.errorCodeName} (${error.errorCode})")
+                            appendLine("Тип исключения: ${error.javaClass.name}")
+                            appendLine("Сообщение: ${error.localizedMessage ?: error.message ?: "отсутствует"}")
+                            appendLine("Время: ${error.timestampMs}")
+                            appendLine()
+                            appendLine("Цепочка причин:")
+                            appendLine(chain.ifBlank { "Media3 не передал cause." })
+                            appendLine()
+                            appendLine("Полный стек:")
+                            append(error.stackTraceToString())
+                        }
+                        getSharedPreferences("playback_debug", MODE_PRIVATE).edit()
+                            .putString("last_error", detail)
+                            .putLong("last_error_at", System.currentTimeMillis())
+                            .apply()
                         if (::status.isInitialized) {
-                            status.text = "Ошибка воспроизведения (" + error.errorCodeName + "): " + chain
+                            status.text = "Ошибка: ${error.errorCodeName} — нажми для подробностей"
+                            status.setOnClickListener {
+                                val detailsView = TextView(this@MainActivity).apply {
+                                    text = detail
+                                    textSize = 12f
+                                    setTextIsSelectable(true)
+                                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                                }
+                                val scroll = ScrollView(this@MainActivity).apply {
+                                    addView(detailsView)
+                                    isFillViewport = true
+                                }
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Диагностика воспроизведения")
+                                    .setView(scroll)
+                                    .setPositiveButton("Закрыть", null)
+                                    .setNeutralButton("Копировать") { _, _ ->
+                                        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Goyda Player playback error", detail))
+                                    }
+                                    .show()
+                            }
+                            status.performClick()
                         }
                     }
                 })

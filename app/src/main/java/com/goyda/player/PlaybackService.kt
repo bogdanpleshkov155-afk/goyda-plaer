@@ -345,7 +345,7 @@ class PlaybackService : MediaLibraryService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         val player = ExoPlayer.Builder(this, gainRenderersFactory(primaryGain))
-            .setAudioAttributes(audioAttributes, true)
+            .setAudioAttributes(audioAttributes, false)
             .build()
         audioSessionId = player.audioSessionId
         transitionPlayer = player

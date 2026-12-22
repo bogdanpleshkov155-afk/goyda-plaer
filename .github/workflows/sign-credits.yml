@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, master ]
     paths:
-      - 'credits.json'
+      - 'app/src/main/assets/credits.json'
   workflow_dispatch:
 
 permissions:
@@ -47,15 +47,16 @@ jobs:
             exit 1
           fi
 
-          test -s credits.json
-          openssl dgst -sha256 -sign "$RUNNER_TEMP/credits-signing-key.pem" -out "$RUNNER_TEMP/credits.json.sig.bin" credits.json
-          base64 -w0 "$RUNNER_TEMP/credits.json.sig.bin" > credits.json.sig
-          printf '\n' >> credits.json.sig
+          CREDITS_FILE='app/src/main/assets/credits.json'
+          test -s "$CREDITS_FILE"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/credits-signing-key.pem" -out "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" credits.json
+          base64 -w0 "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" > app/src/main/assets/app/src/main/assets/credits.json.sig
+          printf '\n' >> app/src/main/assets/app/src/main/assets/credits.json.sig
 
           # Verify the generated signature before publishing it.
           openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -pubout -out "$RUNNER_TEMP/credits-public-key.pem"
-          openssl dgst -sha256 -verify "$RUNNER_TEMP/credits-public-key.pem" -signature "$RUNNER_TEMP/credits.json.sig.bin" credits.json
-          rm -f "$RUNNER_TEMP/credits-signing-key.pem" "$RUNNER_TEMP/credits.json.sig.bin" "$RUNNER_TEMP/credits-public-key.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/credits-public-key.pem" -signature "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" credits.json
+          rm -f "$RUNNER_TEMP/credits-signing-key.pem" "$RUNNER_TEMP/app/src/main/assets/credits.json.sig.bin" "$RUNNER_TEMP/credits-public-key.pem"
 
       - name: Publish signature beside credits.json
         shell: bash
@@ -63,7 +64,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add credits.json.sig
+          git add app/src/main/assets/credits.json.sig
           if git diff --cached --quiet; then
             echo "Signature is already up to date."
             exit 0

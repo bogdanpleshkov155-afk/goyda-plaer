@@ -1,5 +1,5 @@
 {
-  "sequence": 2,
+  "sequence": 3,
   "categories": [
     {
       "id": "developers",
@@ -21,10 +21,17 @@
       ]
     },
     {
-      "id": "category_1797967681033",
-      "title": "тестеры",
+      "id": "category_1797967704119",
+      "title": "о",
       "hidden": false,
-      "people": [],
+      "people": [
+        {
+          "name": "5",
+          "description": "",
+          "note": "",
+          "links": []
+        }
+      ],
       "order": 2
     }
   ]

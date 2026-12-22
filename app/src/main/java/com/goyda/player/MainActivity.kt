@@ -4264,7 +4264,8 @@ class MainActivity : AppCompatActivity() {
         if (!favoriteUris.add(key)) favoriteUris.remove(key)
         saveFavorites()
         if (currentScreen == SCREEN_PLAYLIST && displayedTracksOverride != null && toolbarTitle.text == "Избранное") showFavorites()
-        if (::status.isInitialized) status.text = if (favoriteUris.contains(key)) "Добавлено в избранное" else "Удалено из избранного"
+        else if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
+        if (::status.isInitialized) status.text = if (favoriteUris.contains(key)) "Гойда добавлена в избранное" else "Гойда убрана из избранного"
     }
 
     private fun addBookmark(track: Track) {
@@ -4279,7 +4280,8 @@ class MainActivity : AppCompatActivity() {
         }
         bookmarkPositions[key] = position
         saveBookmarks()
-        if (::status.isInitialized) status.text = "Закладка сохранена: ${track.title} · ${bookmarkTime(position)} (всего ${list.size})"
+        if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
+        if (::status.isInitialized) status.text = "Музыкальная закладка сохранена: ${track.title} · ${bookmarkTime(position)} (всего ${list.size})"
     }
 
     private fun bookmarkTime(positionMs: Long): String {

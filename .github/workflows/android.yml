@@ -29,26 +29,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source ZIP
-        id: extract
-        shell: bash
-        run: |
-          set -euo pipefail
-          ARCHIVE="GoydaPlayer_0.8.0_RELEASE.zip"
-          if [[ ! -f "$ARCHIVE" ]]; then
-            echo "ОШИБКА: в корне репозитория нет файла $ARCHIVE"
-            find . -maxdepth 1 -type f -name '*.zip' | sort
-            exit 1
-          fi
-          unzip -t "$ARCHIVE"
-          PROJECT_DIR="$RUNNER_TEMP/goyda-source"
-          mkdir -p "$PROJECT_DIR"
-          unzip -q "$ARCHIVE" -d "$PROJECT_DIR"
-          test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "ОШИБКА: settings.gradle.kts не найден"; exit 1; }
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
       - name: Validate project files and version
-        working-directory: ${{ steps.extract.outputs.project_dir }}
         shell: bash
         run: |
           set -euo pipefail
@@ -59,18 +40,16 @@ jobs:
             test -f "$file" || { echo "ОШИБКА: отсутствует $file"; exit 1; }
             echo "OK: $file"
           done
-          grep -q 'versionName = "0.8.0"' app/build.gradle.kts
-          grep -q 'versionCode = 65' app/build.gradle.kts
+          grep -q 'versionName = "0.8.1"' app/build.gradle.kts
+          grep -q 'versionCode = 66' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
-          grep -q 'CreditsActivity::class.java' $SRC/MainActivity.kt
-          grep -q 'import android.net.Uri' $SRC/PlaybackService.kt
+          grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
+          grep -q 'import android.net.Uri' "$SRC/PlaybackService.kt"
 
       - name: Build debug APK
-        working-directory: ${{ steps.extract.outputs.project_dir }}
         run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Prepare APK artifact
-        working-directory: ${{ steps.extract.outputs.project_dir }}
         shell: bash
         run: |
           set -euo pipefail
@@ -81,6 +60,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.0-debug-APK
+          name: Goyda-Player-0.8.1-debug-APK
           path: dist/*.apk
           if-no-files-found: error

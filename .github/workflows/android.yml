@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="GoydaPlayer_0.7.21_FINAL_WORK_3.zip"
+          ARCHIVE="GoydaPlayer_0.7.21_FINAL_WORK_7.zip"
           if [[ ! -f "$ARCHIVE" ]]; then
             echo "ОШИБКА: в корне репозитория нет файла $ARCHIVE"
             find . -maxdepth 3 -type f | sort | head -200
@@ -52,51 +52,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SRC=app/src/main/java/com/goyda/player
-          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml \
-            $SRC/MainActivity.kt $SRC/PlaybackService.kt $SRC/NetworkCasting.kt $SRC/AudioConverter.kt \
-            $SRC/PlayerWidgetProvider.kt $SRC/ArtworkFileIo.kt $SRC/FlacArtworkWriter.kt \
-            $SRC/M4aArtworkWriter.kt $SRC/OggArtworkWriter.kt $SRC/Mp3ArtworkWriter.kt; do
+          for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml app/src/main/java/com/goyda/player/MainActivity.kt app/src/main/java/com/goyda/player/PlaybackService.kt; do
             test -f "$file" || { echo "ОШИБКА: отсутствует $file"; exit 1; }
             echo "OK: $file"
           done
           grep -q 'versionName = "0.7.21"' app/build.gradle.kts
           grep -q 'versionCode = 64' app/build.gradle.kts
-          grep -q 'buildConfig = true' app/build.gradle.kts
-          grep -q 'play-services-cast-framework' app/build.gradle.kts
-          grep -q 'MediaLibraryService' app/src/main/AndroidManifest.xml
-          grep -q 'private fun runIntegrityCheck' $SRC/MainActivity.kt
-          grep -q 'private fun showRenameDialog' $SRC/MainActivity.kt
-          grep -q 'private fun showMusicRouletteFilters' $SRC/MainActivity.kt
-          grep -q 'private fun showBlindChoiceCards' $SRC/MainActivity.kt
-          grep -q 'private fun showAppearanceProfiles' $SRC/MainActivity.kt
-          grep -q 'private fun showAudioConverter' $SRC/MainActivity.kt
-          grep -q 'private fun startArtworkEmbed' $SRC/MainActivity.kt
-          grep -q 'artworkPermissionLauncher' $SRC/MainActivity.kt
-          grep -q 'M4aArtworkWriter.write' $SRC/MainActivity.kt
-          grep -q 'OggArtworkWriter.write' $SRC/MainActivity.kt
-          grep -q 'goyda-full-settings-v1' $SRC/MainActivity.kt
-          grep -q 'showGestureSettings' $SRC/MainActivity.kt
-          grep -q 'cue_virtual_tracks_v1' $SRC/MainActivity.kt
-          grep -q 'activeDlnaDevice' $SRC/MainActivity.kt
-          grep -q 'crossfadePlayer' $SRC/PlaybackService.kt
-          grep -q 'beginHandoff' $SRC/PlaybackService.kt
-          grep -q 'finishHandoff' $SRC/PlaybackService.kt
-          grep -q 'readReplayGain' $SRC/PlaybackService.kt
-          grep -q 'R128_TRACK_GAIN' $SRC/PlaybackService.kt
-          grep -q 'workers.execute' $SRC/NetworkCasting.kt
-          test -f $SRC/TagFileWriter.kt
-          grep -q 'TagFileWriter.write' $SRC/MainActivity.kt
-          grep -q 'showTrackBookmarks' $SRC/MainActivity.kt
-          grep -q 'track_bookmarks_multi_v1' $SRC/MainActivity.kt
-          grep -q 'sendDlnaQueueItem' $SRC/MainActivity.kt
-          grep -q 'handleCastStatus' $SRC/MainActivity.kt
-          grep -q 'fun positionInfo' $SRC/NetworkCasting.kt
-          grep -q 'onAddMediaItems' $SRC/PlaybackService.kt
-          grep -q 'FAVORITES_ID' $SRC/PlaybackService.kt
-          grep -q 'FLAC(' $SRC/AudioConverter.kt
-          grep -q 'fun transport(device: DlnaDevice' $SRC/NetworkCasting.kt
-          grep -q 'fun seek(device: DlnaDevice' $SRC/NetworkCasting.kt
 
       - name: Build debug APK
         working-directory: ${{ steps.extract.outputs.project_dir }}

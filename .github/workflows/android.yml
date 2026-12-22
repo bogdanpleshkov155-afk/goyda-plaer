@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.2 Rebuild from 0.7.21
+name: Goyda Player 0.8.4 Rebuild from 0.7.21
 
 on:
   workflow_dispatch:
   push:
-    branches: [ rebuild-0.8.2-from-0.7.21 ]
+    branches: [ rebuild-0.8.4-from-0.7.21 ]
     paths:
       - '**'
 
@@ -57,7 +57,7 @@ jobs:
           sha256sum "$LIVE_SRC/PlaybackService.kt"
           if [[ -f "$LIVE_SRC/GainAudioProcessor.kt" ]]; then sha256sum "$LIVE_SRC/GainAudioProcessor.kt"; fi
 
-      - name: Validate rebuilt 0.8.2 project
+      - name: Validate rebuilt 0.8.4 project
         shell: bash
         run: |
           set -euo pipefail
@@ -65,8 +65,8 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.2"' app/build.gradle.kts
-          grep -q 'versionCode = 67' app/build.gradle.kts
+          grep -q 'versionName = "0.8.4"' app/build.gradle.kts
+          grep -q 'versionCode = 68' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
 
@@ -79,15 +79,15 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          zip -qr dist/GoydaPlayer_0.8.4_REBUILT_FROM_0.7.21.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip
+          test -s dist/GoydaPlayer_0.8.4_REBUILT_FROM_0.7.21.zip
 
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.2-REBUILT-FROM-0.7.21
+          name: Goyda-Player-0.8.4-REBUILT-FROM-0.7.21
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.2_REBUILT_FROM_0.7.21.zip
+            dist/GoydaPlayer_0.8.4_REBUILT_FROM_0.7.21.zip
           if-no-files-found: error

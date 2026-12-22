@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp"
+    android:background="#25212D">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:id="@+id/widget_cover" android:layout_width="48dp" android:layout_height="48dp"
+            android:scaleType="centerCrop" android:contentDescription="Обложка"
+            android:src="@android:drawable/ic_menu_gallery" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:paddingStart="10dp">
+            <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Goyda Player" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Открой плеер и выбери музыку" android:textColor="#D0BCFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:gravity="center" android:orientation="horizontal">
+        <ImageButton android:id="@+id/widget_previous" android:layout_width="48dp" android:layout_height="48dp" android:src="@android:drawable/ic_media_previous" android:contentDescription="Предыдущий трек" android:background="@android:color/transparent" android:tint="#FFFFFF" />
+        <ImageButton android:id="@+id/widget_play_pause" android:layout_width="56dp" android:layout_height="56dp" android:src="@android:drawable/ic_media_play" android:contentDescription="Воспроизвести или поставить на паузу" android:background="@android:color/transparent" android:tint="#D0BCFF" />
+        <ImageButton android:id="@+id/widget_next" android:layout_width="48dp" android:layout_height="48dp" android:src="@android:drawable/ic_media_next" android:contentDescription="Следующий трек" android:background="@android:color/transparent" android:tint="#FFFFFF" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,19 @@
+{
+  "sequence": 1,
+  "categories": [
+    {
+      "id": "developers",
+      "title": "Разработчики",
+      "order": 1,
+      "hidden": false,
+      "people": [
+        {
+          "name": "Богдан",
+          "description": "Автор Goyda Player",
+          "links": [{"label": "GitHub", "url": "https://github.com/bogdanpleshkov155-afk"}],
+          "note": ""
+        }
+      ]
+    }
+  ]
+}

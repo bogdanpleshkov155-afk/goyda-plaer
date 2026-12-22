@@ -833,7 +833,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBackupAndM3u() {
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Копии и M3U"
+        toolbarTitle.text = goydaText("Копии и M3U")
         contentHost.removeAllViews()
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20)) }
         body.addView(label("Резервная копия сохраняет избранное, чёрный список, закладки, историю и пользовательские плейлисты.", 14f, COLOR_MUTED))
@@ -1034,6 +1034,44 @@ class MainActivity : AppCompatActivity() {
         "Сначала найди гойду в музыкальной библиотеке." -> "Сначала найди музыку в библиотеке — без неё разгонять нечего."
         "Сначала включи песню в плеере." -> "Сначала включи гойду в плеере."
         "Сначала включи песню, которой хочешь поделиться." -> "Сначала включи гойду, которой хочешь поделиться."
+        "Главная" -> "ШТАБ ГОЙДЫ"
+        "Исполнители" -> "Наши исполнители"
+        "Альбомы" -> "Коллекция альбомов"
+        "Треки" -> "Все треки"
+        "Жанры" -> "Музыкальные направления"
+        "Папки" -> "Музыкальные папки"
+        "Избранное" -> "Любимая гойда"
+        "Мои сборники" -> "Мои сборники гойды"
+        "Плейлист по умолчанию" -> "Главный сборник"
+        "Чёрный список песен" -> "Стоп-лист треков"
+        "Музыкальные инструменты" -> "Инструменты разгона"
+        "Настройки воспроизведения" -> "Настройки разгона"
+        "Настройка главного экрана" -> "Настройка штаба"
+        "Аудиоконвертер" -> "Музыкальная мастерская"
+        "Трансляция на устройства" -> "Гойда на устройства"
+        "Нижняя панель" -> "Нижняя панель штаба"
+        "История прослушиваний" -> "Летопись прослушиваний"
+        "Музыкальная статистика" -> "Статистика разгона"
+        "Музыкальный календарь" -> "Календарь гойды"
+        "Музыкальный паспорт" -> "Паспорт меломана"
+        "Звуковые эффекты" -> "Звуковая лаборатория"
+        "Копии и M3U" -> "Музыкальная архивация"
+        "СЕЙЧАС ИГРАЕТ" -> "ГОЙДА В ЭФИРЕ"
+        "Ничего не воспроизводится" -> "Пока тишина — выбирай гойду"
+        "Выбери песню из плейлиста" -> "Выбери трек и погнали"
+        "♫  Текст песни" -> "♫  Слова гойды"
+        "Умный микс" -> "Гойда-микс"
+        "Фильтры музыкальной рулетки" -> "Фильтры гойда-рулетки"
+        "Крутить" -> "Крутить рулетку"
+        "Музыкальная рулетка выбрала:" -> "Гойда-рулетка выбрала:"
+        "Слепой выбор" -> "Слепой выбор"
+        "Выбери закрытую карточку. До нажатия название и исполнитель скрыты." -> "Выбери карту вслепую. Название и исполнитель откроются только после выбора."
+        "Воспроизвести выбранный трек" -> "ПОГНАЛИ С ЭТИМ ТРЕКОМ"
+        "Пока нет сохранённых профилей." -> "Пока нет сохранённых профилей оформления."
+        "История появится после начала воспроизведения песен." -> "Летопись начнёт заполняться после первого музыкального разгона."
+        "Календарь заполнится после прослушивания музыки." -> "Календарь оживёт после первых прослушиваний."
+        "Чёрный список пуст. Добавляй песни через меню ⋮ у трека." -> "Стоп-лист пуст. Отправляй сюда треки через меню ⋮."
+        "Библиотека пуста — сначала просканируй музыку." -> "Музыкальная база пока пуста — запусти поиск гойды."
         else -> value
     }
 
@@ -1218,7 +1256,7 @@ class MainActivity : AppCompatActivity() {
     private fun showCastingScreen() {
         currentScreen = SCREEN_GROUPS
         contentHost.removeAllViews()
-        toolbarTitle.text = "Разгон на устройства"
+        toolbarTitle.text = goydaText("Трансляция на устройства")
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1255,7 +1293,7 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         body.addView(castRow, matchWidth())
         val castCurrent = Button(this).apply {
-            text = "Передать текущую песню на Chromecast"
+            text = "Отправить текущую гойду на Chromecast"
             setOnClickListener { castCurrentTrack() }
         }
         body.addView(castCurrent, matchWidth())
@@ -1290,7 +1328,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(scanStatus, matchWidth())
         val deviceList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scanButton = Button(this).apply {
-            text = "Найти DLNA / UPnP устройства"
+            text = "Найти устройства для разгона (DLNA / UPnP)"
             setOnClickListener {
                 isEnabled = false
                 text = "Ищу устройства…"
@@ -1299,7 +1337,7 @@ class MainActivity : AppCompatActivity() {
                 DlnaDiscovery.scan(this@MainActivity) { devices, error ->
                     runOnUiThread {
                         isEnabled = true
-                        text = "Найти DLNA / UPnP устройства"
+                        text = "Найти устройства для разгона (DLNA / UPnP)"
                         if (error != null) {
                             scanStatus.text = "Ошибка поиска: $error"
                         } else if (devices.isEmpty()) {
@@ -1797,7 +1835,7 @@ class MainActivity : AppCompatActivity() {
     private fun showBottomNavigationSettings() {
         setActiveDrawerItem(19)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Нижняя панель"
+        toolbarTitle.text = goydaText("Нижняя панель")
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
@@ -3159,7 +3197,7 @@ class MainActivity : AppCompatActivity() {
     private fun showListeningHistory() {
         setActiveDrawerItem(14)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "История прослушиваний"
+        toolbarTitle.text = goydaText("История прослушиваний")
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -3200,7 +3238,7 @@ class MainActivity : AppCompatActivity() {
     private fun showMusicStatistics() {
         setActiveDrawerItem(15)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Музыкальная статистика"
+        toolbarTitle.text = goydaText("Музыкальная статистика")
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply {
@@ -3307,7 +3345,7 @@ class MainActivity : AppCompatActivity() {
     private fun showBlacklist() {
         setActiveDrawerItem(16)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Чёрный список песен"
+        toolbarTitle.text = goydaText("Чёрный список песен")
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply {
@@ -3368,7 +3406,7 @@ class MainActivity : AppCompatActivity() {
     private fun showMusicTools() {
         setActiveDrawerItem(17)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Музыкальные инструменты"
+        toolbarTitle.text = goydaText("Музыкальные инструменты")
         contentHost.removeAllViews()
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3394,7 +3432,7 @@ class MainActivity : AppCompatActivity() {
             lp.bottomMargin = dp(10)
             body.addView(card, lp)
         }
-        tool("Умный микс", "Учитывает избранное, историю и жанры, стараясь не ставить подряд один жанр.") {
+        tool("Гойда-микс", "Собирает подборку по избранному, истории и жанрам, чтобы разгон не повторялся однообразно.") {
             val history = readHistoryCounts()
             val pool = tracks.filterNot { blacklistedUris.contains(it.uri.toString()) }
             if (pool.isEmpty()) {
@@ -3662,7 +3700,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMusicCalendar() {
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Музыкальный календарь"
+        toolbarTitle.text = goydaText("Музыкальный календарь")
         contentHost.removeAllViews()
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(24)) }
         val history = try { JSONArray(getSharedPreferences("listening_history", MODE_PRIVATE).getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -3715,7 +3753,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMusicPassport() {
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Музыкальный паспорт"
+        toolbarTitle.text = goydaText("Музыкальный паспорт")
         contentHost.removeAllViews()
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(24)) }
         val history = try { JSONArray(getSharedPreferences("listening_history", MODE_PRIVATE).getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -4940,7 +4978,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAudioConverter() {
         setActiveDrawerItem(20)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Аудиоконвертер"
+        toolbarTitle.text = goydaText("Аудиоконвертер")
         contentHost.removeAllViews()
         val manager = ConversionManager
         val running = manager.running

@@ -4692,7 +4692,7 @@ class MainActivity : AppCompatActivity() {
             notBlocked && queryMatch && groupMatch
         })
         if (visibleTracks.isEmpty()) {
-            list.addView(label(if (query.isEmpty()) "Плейлист пуст" else "Ничего не найдено", 14f, COLOR_MUTED).apply {
+            list.addView(label(if (query.isEmpty()) "Пока здесь тихо — добавь музыку в этот сборник." else "По этому запросу гойда не найдена.", 14f, COLOR_MUTED).apply {
                 setPadding(dp(18), dp(20), dp(18), dp(20))
             })
             if (::showMoreButton.isInitialized) showMoreButton.visibility = View.GONE
@@ -4725,7 +4725,34 @@ class MainActivity : AppCompatActivity() {
             val number = label("${index + 1}.", 13f, if (selected) COLOR_ORANGE_DARK else COLOR_MUTED).apply { gravity = Gravity.CENTER }
             row.addView(number, LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT))
             val textBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            textBlock.addView(label(track.title, 16f, if (selected) COLOR_ORANGE_DARK else COLOR_DARK).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            val titleLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            titleLine.addView(label(track.title, 16f, if (selected) COLOR_ORANGE_DARK else COLOR_DARK).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val trackKey = track.uri.toString()
+            if (favoriteUris.contains(trackKey)) {
+                titleLine.addView(label("♥", 13f, COLOR_ORANGE_DARK).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "В избранном"
+                    setPadding(dp(4), 0, dp(2), 0)
+                })
+            }
+            if (bookmarkPositions.containsKey(trackKey) || bookmarkMarks[trackKey]?.isNotEmpty() == true) {
+                titleLine.addView(label("▣", 13f, COLOR_ORANGE).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "Есть музыкальные закладки"
+                    setPadding(dp(3), 0, dp(2), 0)
+                })
+            }
+            if (selected) {
+                titleLine.addView(label("▶", 11f, COLOR_ORANGE_DARK).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "Сейчас воспроизводится"
+                    setPadding(dp(3), 0, dp(2), 0)
+                })
+            }
+            textBlock.addView(titleLine, matchWidth())
             textBlock.addView(label("${track.artist}${if (track.album.isNotBlank()) "  ·  ${track.album}" else ""}", 13f, COLOR_MUTED).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             row.addView(textBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(label("⋮", 23f, COLOR_DARK).apply {

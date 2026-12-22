@@ -29,22 +29,30 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source ZIP
+      - name: Find and extract the correct source ZIP
         id: extract
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="$(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.7.21_FINAL_WORK_7*.zip' -printf '%f\n' | sort | head -n1)"
-          if [[ -z "$ARCHIVE" ]]; then
-            echo "ОШИБКА: в корне репозитория нет архива GoydaPlayer_0.7.21_FINAL_WORK_7*.zip"
-            find . -maxdepth 1 -type f | sort | head -200
+          MARKER='import android.net.Uri'
+          SOURCE_FILE='app/src/main/java/com/goyda/player/PlaybackService.kt'
+          FOUND=""
+          while IFS= read -r candidate; do
+            if unzip -p "$candidate" "$SOURCE_FILE" 2>/dev/null | grep -Fq "$MARKER"; then
+              FOUND="$candidate"
+              break
+            fi
+          done < <(find . -maxdepth 1 -type f -name 'GoydaPlayer_0.7.21_FINAL_WORK_*.zip' | sort -r)
+          if [[ -z "$FOUND" ]]; then
+            echo "ОШИБКА: не найден архив 0.7.21 с исправленным кодом (маркер: $MARKER)."
+            find . -maxdepth 1 -type f -name '*.zip' | sort
             exit 1
           fi
-          echo "Используется архив: $ARCHIVE"
-          unzip -t "$ARCHIVE"
+          echo "Используется архив: $FOUND"
+          unzip -t "$FOUND"
           PROJECT_DIR="$RUNNER_TEMP/goyda-source"
           mkdir -p "$PROJECT_DIR"
-          unzip -q "$ARCHIVE" -d "$PROJECT_DIR"
+          unzip -q "$FOUND" -d "$PROJECT_DIR"
           test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "ОШИБКА: settings.gradle.kts не найден"; exit 1; }
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 

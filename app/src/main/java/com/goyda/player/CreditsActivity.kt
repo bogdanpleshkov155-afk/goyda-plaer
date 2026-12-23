@@ -55,7 +55,18 @@ class CreditsActivity : Activity() {
         loadList()
     }
 
-    override fun onDestroy() { authorToken = null; io.shutdownNow(); super.onDestroy() }
+    override fun onPause() {
+        // Last-chance synchronous save when the user leaves the credits screen.
+        if (isAuthor) persistDraft()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (isAuthor) persistDraft()
+        authorToken = null
+        io.shutdownNow()
+        super.onDestroy()
+    }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the Activity file picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -153,7 +164,10 @@ class CreditsActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (loaded == null) { note.text = "Не удалось загрузить список благодарностей."; return@runOnUiThread }
-                if (!isAuthor) {
+                // Never replace an on-device author draft with the public copy,
+                // even if the public load finishes after the author screen opens.
+                val hasLocalDraft = draftPrefs.contains(DRAFT_KEY)
+                if (!isAuthor && !hasLocalDraft) {
                     document = JSONObject(loaded.doc.toString())
                     note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
                 }
@@ -364,13 +378,12 @@ class CreditsActivity : Activity() {
     }
 
     private fun restoreDraft(): Boolean {
-        if (hasRestoredDraft) return false
-        hasRestoredDraft = true
         val raw = draftPrefs.getString(DRAFT_KEY, null) ?: return false
         return try {
             val draft = JSONObject(raw)
             validateDocument(draft)
             document = draft
+            hasRestoredDraft = true
             true
         } catch (_: Exception) {
             draftPrefs.edit().remove(DRAFT_KEY).commit()

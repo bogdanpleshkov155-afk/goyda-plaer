@@ -39,7 +39,7 @@ internal object CreditsStore {
             var lastError: Exception? = null
             // Retry the pair together. Each attempt gets a unique URL so GitHub's CDN
             // cannot mix a freshly published JSON with a stale cached signature.
-            repeat(4) { attempt ->
+            for (attempt in 0 until 4) {
                 try {
                     val cacheKey = "${System.currentTimeMillis()}_${attempt}_${System.nanoTime()}"
                     val bytes = fetch("$REMOTE_JSON?v=$cacheKey")

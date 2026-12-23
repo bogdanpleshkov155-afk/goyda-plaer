@@ -24,7 +24,7 @@ internal object CreditsStore {
     private const val CACHE_JSON = "credits_cache.json"
     private const val CACHE_SIG = "credits_cache.sig"
 
-    class Loaded(val doc: JSONObject, val sequence: Int, val source: String)
+    class Loaded(val doc: JSONObject, val sequence: Int, val source: String, val diagnostic: String? = null)
 
     fun load(context: Context): Loaded {
         val cacheJson = File(context.filesDir, CACHE_JSON)

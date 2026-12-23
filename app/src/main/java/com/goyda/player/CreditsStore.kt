@@ -14,8 +14,8 @@ import java.security.spec.X509EncodedKeySpec
 /** Signed public credits list with a copyable explanation when remote loading fails. */
 internal object CreditsStore {
     const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
-    const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json"
-    const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json.sig"
+    const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/Goyda-credits/main/credits.json"
+    const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/Goyda-credits/main/credits.json.sig"
     private const val MAX_BYTES = 512 * 1024
     private const val CACHE_JSON = "credits_cache.json"
     private const val CACHE_SIG = "credits_cache.sig"

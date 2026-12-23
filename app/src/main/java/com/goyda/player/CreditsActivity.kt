@@ -26,6 +26,7 @@ class CreditsActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var note: TextView
     private var document = JSONObject()
+    @Volatile private var publicDocument: JSONObject? = null
     private var authorToken: String? = null
     private var remoteSha: String? = null
     private var isAuthor = false
@@ -110,6 +111,8 @@ class CreditsActivity : Activity() {
                 out.toByteArray()
             } ?: throw IllegalStateException("Не удалось открыть файл")
             val imported = JSONObject(String(bytes, Charsets.UTF_8))
+            // sequence is assigned by the publisher; older exported drafts may omit it.
+            if (!imported.has("sequence")) imported.put("sequence", 0)
             validateDocument(imported)
             AlertDialog.Builder(this).setTitle("Импортировать благодарности?")
                 .setMessage("Текущий список будет заменён импортированным. Ничего не публикуется до отдельного нажатия кнопки публикации.")
@@ -138,7 +141,11 @@ class CreditsActivity : Activity() {
     }
 
     private fun validateDocument(value: JSONObject) {
-        require(value.optInt("sequence", -1) >= 0) { "sequence должен быть целым числом не меньше нуля" }
+        val sequence = value.opt("sequence")
+        require(sequence is Number && sequence.toDouble().isFinite() &&
+            sequence.toDouble() == sequence.toLong().toDouble() && sequence.toLong() >= 0L) {
+            "sequence должен быть целым числом не меньше нуля"
+        }
         val categories = value.optJSONArray("categories") ?: throw IllegalArgumentException("Не найден массив categories")
         for (i in 0 until categories.length()) {
             val category = categories.optJSONObject(i) ?: throw IllegalArgumentException("Категория #${i + 1} имеет неверный формат")
@@ -164,12 +171,12 @@ class CreditsActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (loaded == null) { note.text = "Не удалось загрузить список благодарностей."; return@runOnUiThread }
-                // Never replace an on-device author draft with the public copy,
-                // even if the public load finishes after the author screen opens.
+                // Keep a verified public fallback even if an old local draft is corrupt.
+                publicDocument = JSONObject(loaded.doc.toString())
                 val hasLocalDraft = draftPrefs.contains(DRAFT_KEY)
-                if (!isAuthor && !hasLocalDraft) {
+                if (!hasLocalDraft) {
                     document = JSONObject(loaded.doc.toString())
-                    note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
+                    if (!isAuthor) note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
                 }
                 render()
             }
@@ -386,7 +393,17 @@ class CreditsActivity : Activity() {
             hasRestoredDraft = true
             true
         } catch (_: Exception) {
+            // Discard the corrupt draft and immediately recover the last verified list.
             draftPrefs.edit().remove(DRAFT_KEY).commit()
+            val fallback = publicDocument
+            document = if (fallback != null) {
+                JSONObject(fallback.toString())
+            } else {
+                val bundled = assets.open("credits.json").use { input ->
+                    JSONObject(String(input.readBytes(), Charsets.UTF_8))
+                }
+                bundled
+            }
             false
         }
     }

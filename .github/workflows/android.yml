@@ -1,4 +1,4 @@
-name: Goyda Player 0.8.5.2 Full Goydification
+name: Goyda Player 0.8.5.3 Full Goydification
 
 on:
   workflow_dispatch:
@@ -57,7 +57,7 @@ jobs:
           sha256sum "$LIVE_SRC/PlaybackService.kt"
           if [[ -f "$LIVE_SRC/GainAudioProcessor.kt" ]]; then sha256sum "$LIVE_SRC/GainAudioProcessor.kt"; fi
 
-      - name: Validate Goydified 0.8.5.2 project
+      - name: Validate Goydified 0.8.5.3 project
         shell: bash
         run: |
           set -euo pipefail
@@ -65,8 +65,8 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.5.2"' app/build.gradle.kts
-          grep -q 'versionCode = 71' app/build.gradle.kts
+          grep -q 'versionName = "0.8.5.3"' app/build.gradle.kts
+          grep -q 'versionCode = 72' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
 
@@ -79,15 +79,15 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.5.2_GOYDIFIED.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          zip -qr dist/GoydaPlayer_0.8.5.3_GOYDIFIED.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.5.2_GOYDIFIED.zip
+          test -s dist/GoydaPlayer_0.8.5.3_GOYDIFIED.zip
 
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.5.2-GOYDIFIED
+          name: Goyda-Player-0.8.5.3-GOYDIFIED
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.5.2_GOYDIFIED.zip
+            dist/GoydaPlayer_0.8.5.3_GOYDIFIED.zip
           if-no-files-found: error

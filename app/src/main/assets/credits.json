@@ -1,5 +1,5 @@
 {
-  "sequence": 12,
+  "sequence": 13,
   "categories": [
     {
       "id": "developers",
@@ -17,14 +17,28 @@
             }
           ],
           "note": ""
-        },
-        {
-          "name": "укуаеув",
-          "description": "",
-          "note": "",
-          "links": []
         }
       ]
+    },
+    {
+      "id": "category_1798020717064",
+      "title": "тестеры",
+      "hidden": false,
+      "people": [
+        {
+          "name": "Игорь",
+          "description": "",
+          "note": "валенок",
+          "links": []
+        },
+        {
+          "name": "Жасмин",
+          "description": "",
+          "note": "босс мафии",
+          "links": []
+        }
+      ],
+      "order": 2
     }
   ]
 }

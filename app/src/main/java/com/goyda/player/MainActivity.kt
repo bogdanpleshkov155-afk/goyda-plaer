@@ -103,7 +103,7 @@ private class WaveformView(context: android.content.Context) : View(context) {
             val barHeight = maxHeight * level
             val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             paint.color = if (index.toFloat() / levels.size <= progress) {
-                activeColor ?: if (dark) 0xFFD0BCFF.toInt() else 0xFF6750A4.toInt()
+                activeColor ?: if (dark) 0xFFFFB783.toInt() else 0xFF9A4600.toInt()
             } else {
                 inactiveColor ?: if (dark) 0xFF49454F.toInt() else 0xFFCAC4D0.toInt()
             }
@@ -128,6 +128,7 @@ private class WaveformView(context: android.content.Context) : View(context) {
 private class AudioVisualizerView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var levels = FloatArray(32) { 0.08f }
+    var activeColor: Int = 0xFF9A4600.toInt()
 
     fun update(raw: FloatArray) {
         levels = raw.copyOf(32)
@@ -141,7 +142,7 @@ private class AudioVisualizerView(context: android.content.Context) : View(conte
         val center = height / 2f
         levels.forEachIndexed { index, level ->
             val h = (height * 0.82f * level.coerceIn(0.04f, 1f)).coerceAtLeast(dp(3).toFloat())
-            paint.color = 0xFF6750A4.toInt()
+            paint.color = activeColor
             val left = index * (barWidth + gap)
             canvas.drawRoundRect(RectF(left, center - h / 2f, left + barWidth, center + h / 2f), barWidth, barWidth, paint)
         }
@@ -272,19 +273,19 @@ class MainActivity : AppCompatActivity() {
 
     private val themePrefs by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val themeMode: String get() = themePrefs.getString("theme_mode", "system") ?: "system"
-    private val paletteName: String get() = themePrefs.getString("palette", "Лавандовая") ?: "Лавандовая"
+    private val paletteName: String get() = themePrefs.getString("palette", "Оранжевая") ?: "Оранжевая"
     private fun savedColor(key: String): Int? = themePrefs.getString(key, null)?.let { raw ->
         try { Color.parseColor(if (raw.startsWith("#")) raw else "#$raw") } catch (_: Exception) { null }
     }
     private fun colorHex(color: Int): String = String.format(Locale.ROOT, "#%06X", 0xFFFFFF and color)
     private fun editCustomColor(key: String, title: String, fallback: Int, onSaved: () -> Unit) {
         val input = EditText(this).apply {
-            hint = "#6750A4"
+            hint = "#9A4600"
             setSingleLine(true)
             setText(themePrefs.getString(key, colorHex(fallback)) ?: colorHex(fallback))
             inputType = android.text.InputType.TYPE_CLASS_TEXT
         }
-        AlertDialog.Builder(this).setTitle(title).setMessage("Введи HEX-код цвета, например #6750A4.")
+        AlertDialog.Builder(this).setTitle(title).setMessage("Введи HEX-код цвета, например #9A4600.")
             .setView(input).setNegativeButton("Отмена", null)
             .setPositiveButton("Применить") { _, _ ->
                 val raw = input.text.toString().trim()
@@ -313,7 +314,7 @@ class MainActivity : AppCompatActivity() {
         "Монохромная" to Palette(0xFF555555.toInt(), 0xFF202020.toInt(), 0xFFE2E2E2.toInt(), 0xFFD0D0D0.toInt(), 0xFF303030.toInt(), 0xFF494949.toInt())
     )
     private val activePalette: Palette get() {
-        val base = palettes[paletteName] ?: palettes.getValue("Лавандовая")
+        val base = palettes[paletteName] ?: palettes.getValue("Оранжевая")
         val custom = savedColor("custom_accent_hex") ?: return base
         fun blend(color: Int, target: Int, amount: Float): Int {
             fun ch(shift: Int) = (((color shr shift) and 255) * (1f - amount) + ((target shr shift) and 255) * amount).toInt().coerceIn(0, 255)
@@ -1097,7 +1098,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(24), dp(34), dp(20), dp(20))
             setBackgroundColor(COLOR_ORANGE_PALE)
         }
-        drawerHeaderContainer.addView(label("♫", 28f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
+        drawerHeaderContainer.addView(label("✦", 28f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
         drawerHeaderContainer.addView(label("Goyda Player", 22f, COLOR_ORANGE_DARK).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, dp(6), 0, 0) })
         drawerHeaderContainer.addView(label("Твоя музыкальная библиотека", 13f, COLOR_MUTED).apply { setPadding(0, dp(3), 0, 0) })
         drawerHeaderContainer.addView(label("МУЗЫКА ИДЁТ НА РАЗГОН", 10f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(7), 0, 0); letterSpacing = 0.12f })
@@ -2400,7 +2401,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(waveformView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(10)
         })
-        audioVisualizerView = AudioVisualizerView(this)
+        audioVisualizerView = AudioVisualizerView(this).apply { activeColor = COLOR_ORANGE }
         audioVisualizerView?.visibility = if (homeOption("visualizer", true)) View.VISIBLE else View.GONE
         body.addView(audioVisualizerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(5)

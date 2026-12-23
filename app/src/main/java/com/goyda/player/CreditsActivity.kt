@@ -189,10 +189,11 @@ class CreditsActivity : Activity() {
                 publicDocument = JSONObject(loaded.doc.toString())
                 currentDiagnostic = loaded.diagnostic?.let { "Goyda Player — диагностика загрузки списка благодарностей\\nИсточник: ${loaded.source}\\nВерсия списка: ${loaded.sequence}\\nПричина перехода на резервный список: $it" }
                 copyDiagnosticButton.visibility = if (currentDiagnostic == null) android.view.View.GONE else android.view.View.VISIBLE
-                val hasLocalDraft = draftPrefs.contains(DRAFT_KEY)
-                if (!hasLocalDraft) {
+                // Public view always displays the freshly verified server/cache result.
+                // A local author draft is restored only after explicit author login.
+                if (!isAuthor) {
                     document = JSONObject(loaded.doc.toString())
-                    if (!isAuthor) note.text = if (loaded.diagnostic == null) "Источник: ${loaded.source}. Публичный список доступен только для просмотра." else "Источник: ${loaded.source}. Удалённый список не загрузился; показан резервный. Нажми «Копировать ошибку загрузки», чтобы отправить диагностику."
+                    note.text = if (loaded.diagnostic == null) "Источник: ${loaded.source}. Публичный список доступен только для просмотра." else "Источник: ${loaded.source}. Удалённый список не загрузился; показан резервный. Нажми «Копировать ошибку загрузки», чтобы отправить диагностику."
                 }
                 render()
             }

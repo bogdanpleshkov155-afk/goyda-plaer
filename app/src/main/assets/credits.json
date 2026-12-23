@@ -1,5 +1,5 @@
 {
-  "sequence": 9,
+  "sequence": 10,
   "categories": [
     {
       "id": "developers",
@@ -17,48 +17,14 @@
             }
           ],
           "note": ""
+        },
+        {
+          "name": "4",
+          "description": "к",
+          "note": "",
+          "links": []
         }
       ]
-    },
-    {
-      "id": "category_1798010920553",
-      "title": "тестеры",
-      "hidden": false,
-      "people": [
-        {
-          "name": "Жасмин",
-          "description": "тестер",
-          "note": "Босс мафии",
-          "links": []
-        },
-        {
-          "name": "Игорь",
-          "description": "тестер",
-          "note": "Валенок",
-          "links": []
-        }
-      ],
-      "order": 2
-    },
-    {
-      "id": "category_1798011022689",
-      "title": "просто ебланы прошедшие по блату",
-      "hidden": false,
-      "people": [
-        {
-          "name": "мишка",
-          "description": "еблан",
-          "note": "конченый (сам добавил)",
-          "links": []
-        },
-        {
-          "name": "денчик",
-          "description": "еблан #1",
-          "note": "конченый #1",
-          "links": []
-        }
-      ],
-      "order": 3
     }
   ]
 }

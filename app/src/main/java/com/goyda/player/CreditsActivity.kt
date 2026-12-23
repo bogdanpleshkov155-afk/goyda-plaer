@@ -167,10 +167,11 @@ class CreditsActivity : Activity() {
     private fun loadList() {
         note.text = "Загружаем подписанный список…"
         io.execute {
-            val loaded = try { CreditsStore.load(this) } catch (_: Exception) { null }
+            var loadError: String? = null
+            val loaded = try { CreditsStore.load(this) } catch (e: Exception) { loadError = e.message; null }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (loaded == null) { note.text = "Не удалось загрузить список благодарностей."; return@runOnUiThread }
+                if (loaded == null) { note.text = "Не удалось загрузить список благодарностей: ${loadError ?: "неизвестная ошибка"}"; return@runOnUiThread }
                 // Keep a verified public fallback even if an old local draft is corrupt.
                 publicDocument = JSONObject(loaded.doc.toString())
                 val hasLocalDraft = draftPrefs.contains(DRAFT_KEY)

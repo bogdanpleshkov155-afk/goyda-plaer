@@ -30,8 +30,11 @@ class CreditsActivity : Activity() {
     private var remoteSha: String? = null
     private var isAuthor = false
     private var isPublishing = false
+    private val draftPrefs by lazy { getSharedPreferences("credits_author_draft", MODE_PRIVATE) }
+    private var hasRestoredDraft = false
 
     companion object {
+        private const val DRAFT_KEY = "document_json"
         private const val REQUEST_IMPORT_JSON = 8201
         private const val REQUEST_EXPORT_JSON = 8202
         private const val MAX_CREDITS_BYTES = 512 * 1024
@@ -100,7 +103,12 @@ class CreditsActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Импортировать благодарности?")
                 .setMessage("Текущий список будет заменён импортированным. Ничего не публикуется до отдельного нажатия кнопки публикации.")
                 .setNegativeButton("Отмена", null)
-                .setPositiveButton("Импортировать") { _, _ -> document = imported; render(); note.text = "JSON импортирован. Проверь список и нажми «Опубликовать изменения», чтобы отправить его в репозиторий." }
+                .setPositiveButton("Импортировать") { _, _ ->
+                    document = imported
+                    persistDraft()
+                    render()
+                    note.text = "JSON импортирован и сохранён в черновик на устройстве. Нажми «Опубликовать изменения», чтобы отправить его в репозиторий."
+                }
                 .show()
         } catch (e: Exception) {
             note.text = "Ошибка импорта JSON: ${e.message ?: "неверный файл"}"
@@ -230,7 +238,17 @@ class CreditsActivity : Activity() {
                     val result = try { checkAuthor(token) } catch (e: Exception) { e.message ?: "Ошибка GitHub" }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        if (result == "OK") { authorToken = token; isAuthor = true; note.text = "Режим автора включён. Изменения публикуются в GitHub и подписываются Actions."; render() }
+                        if (result == "OK") {
+                            authorToken = token
+                            isAuthor = true
+                            val restored = restoreDraft()
+                            note.text = if (restored) {
+                                "Режим автора включён. Восстановлен локальный черновик — изменения сохранены на устройстве, но ещё не опубликованы."
+                            } else {
+                                "Режим автора включён. Изменения автоматически сохраняются в черновик на устройстве."
+                            }
+                            render()
+                        }
                         else note.text = "Нет доступа автора: $result"
                     }
                 }
@@ -299,7 +317,8 @@ class CreditsActivity : Activity() {
                 isPublishing = false
                 if (result == "OK") {
                     document.put("sequence", maxOf(document.optInt("sequence", 0), publishedSequence))
-                    note.text = "Список опубликован (версия $publishedSequence). GitHub Actions создаёт подпись; приложение примет обновление после успешной проверки подписи."
+                    clearDraft()
+                    note.text = "Список опубликован (версия $publishedSequence). Локальный черновик очищен. GitHub Actions создаёт подпись; приложение примет обновление после успешной проверки подписи."
                 } else note.text = "Не удалось опубликовать: $result"
                 render()
             }
@@ -328,7 +347,38 @@ class CreditsActivity : Activity() {
     }
 
     private fun saveCategories(list: List<JSONObject>) {
-        val a = JSONArray(); list.forEachIndexed { i, c -> c.put("order", i + 1); a.put(c) }; document.put("categories", a); render()
+        val a = JSONArray()
+        list.forEachIndexed { i, c -> c.put("order", i + 1); a.put(c) }
+        document.put("categories", a)
+        persistDraft()
+        render()
+    }
+
+    /** Persist every author edit locally so leaving the tab or killing the app cannot lose it. */
+    private fun persistDraft() {
+        if (!isAuthor) return
+        val saved = draftPrefs.edit().putString(DRAFT_KEY, document.toString()).commit()
+        if (!saved) note.text = "ВНИМАНИЕ: не удалось сохранить черновик на устройстве."
+    }
+
+    private fun restoreDraft(): Boolean {
+        if (hasRestoredDraft) return false
+        hasRestoredDraft = true
+        val raw = draftPrefs.getString(DRAFT_KEY, null) ?: return false
+        return try {
+            val draft = JSONObject(raw)
+            validateDocument(draft)
+            document = draft
+            true
+        } catch (_: Exception) {
+            draftPrefs.edit().remove(DRAFT_KEY).commit()
+            false
+        }
+    }
+
+    private fun clearDraft() {
+        draftPrefs.edit().remove(DRAFT_KEY).commit()
+        hasRestoredDraft = false
     }
 
     private fun categoryMenu(category: JSONObject) {
@@ -337,7 +387,7 @@ class CreditsActivity : Activity() {
             val list = sortedCategories().toMutableList(); val index = list.indexOfFirst { it === category || it.optString("id") == category.optString("id") }
             when (which) {
                 0 -> editCategory(category)
-                1 -> { category.put("hidden", !category.optBoolean("hidden")); render() }
+                1 -> { category.put("hidden", !category.optBoolean("hidden")); persistDraft(); render() }
                 2, 3 -> if (index >= 0) { val target = (index + if (which == 2) -1 else 1).coerceIn(0, list.lastIndex); val item = list.removeAt(index); list.add(target, item); saveCategories(list) }
                 4 -> AlertDialog.Builder(this).setMessage("Удалить категорию вместе со всеми участниками?").setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
                     val updated = list.toMutableList()
@@ -357,7 +407,7 @@ class CreditsActivity : Activity() {
             if (target == index) return@setItems
             val items = (0 until a.length()).map { a.getJSONObject(it) }.toMutableList()
             val person = items.removeAt(index); items.add(target, person)
-            val out = JSONArray(); items.forEach { out.put(it) }; category.put("people", out); render()
+            val out = JSONArray(); items.forEach { out.put(it) }; category.put("people", out); persistDraft(); render()
         }.show()
     }
 
@@ -367,7 +417,7 @@ class CreditsActivity : Activity() {
             .setNegativeButton("Отмена", null).setPositiveButton("Сохранить") { _, _ ->
                 val title = field.text.toString().trim(); if (title.isBlank()) return@setPositiveButton
                 if (existing == null) { val list = sortedCategories().toMutableList(); list.add(JSONObject().put("id", "category_${System.currentTimeMillis()}").put("title", title).put("hidden", false).put("people", JSONArray())); saveCategories(list) }
-                else { existing.put("title", title); render() }
+                else { existing.put("title", title); persistDraft(); render() }
             }.show()
     }
 
@@ -381,7 +431,7 @@ class CreditsActivity : Activity() {
         AlertDialog.Builder(this).setTitle(if (existing == null) "Добавить участника" else "Редактировать участника").setView(panel)
             .setNegativeButton("Отмена", null).setNeutralButton(if (existing == null) "" else "Удалить") { _, _ ->
                 val a = category.optJSONArray("people") ?: JSONArray()
-                val out = JSONArray(); for (i in 0 until a.length()) if (i != index) out.put(a.get(i)); category.put("people", out); render()
+                val out = JSONArray(); for (i in 0 until a.length()) if (i != index) out.put(a.get(i)); category.put("people", out); persistDraft(); render()
             }.setPositiveButton("Сохранить") { _, _ ->
                 val n = name.text.toString().trim(); if (n.isBlank()) return@setPositiveButton
                 val links = JSONArray()
@@ -391,7 +441,7 @@ class CreditsActivity : Activity() {
                 val person = (existing ?: JSONObject()).put("name", n).put("description", description.text.toString().trim()).put("note", noteField.text.toString().trim()).put("links", links)
                 val a = category.optJSONArray("people") ?: JSONArray(); val out = JSONArray(); for (i in 0 until a.length()) out.put(a.get(i))
                 if (existing == null) out.put(person) else if (index in 0 until out.length()) out.put(index, person)
-                category.put("people", out); render()
+                category.put("people", out); persistDraft(); render()
             }.show()
     }
 

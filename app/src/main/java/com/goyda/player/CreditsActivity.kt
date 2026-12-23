@@ -206,13 +206,13 @@ class CreditsActivity : Activity() {
         val input = EditText(this).apply {
             hint = "GitHub fine-grained token"
             setSingleLine(true)
+            // A normal editable password field: Android owns the native
+            // insertion handle, long-press Paste menu and IME clipboard UI.
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            // Keep the native EditText selection toolbar (Select all / Copy / Paste).
-            // Never inspect or insert clipboard contents automatically.
             isFocusable = true
             isFocusableInTouchMode = true
+            isClickable = true
             isLongClickable = true
-            setTextIsSelectable(false)
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val panel = LinearLayout(this).apply {
@@ -220,7 +220,7 @@ class CreditsActivity : Activity() {
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(input)
         }
-        AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
+        val dialog = AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
             .setView(panel).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
                 val token = input.text.toString().trim()
                 if (token.isBlank()) return@setPositiveButton
@@ -233,7 +233,13 @@ class CreditsActivity : Activity() {
                         else note.text = "Нет доступа автора: $result"
                     }
                 }
-            }.show()
+            }.create()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.setOnShowListener {
+            input.requestFocus()
+            input.post { input.requestFocus() }
+        }
+        dialog.show()
     }
 
     private fun checkAuthor(token: String): String {

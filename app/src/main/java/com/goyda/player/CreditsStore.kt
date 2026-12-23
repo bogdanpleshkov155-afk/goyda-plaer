@@ -18,7 +18,7 @@ import java.security.spec.X509EncodedKeySpec
  */
 internal object CreditsStore {
     /** Публичный ключ в DER/Base64. Пусто — удалённые обновления отключены, показывается встроенный список. */
-    const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
+    const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
     // Keep remote URLs aligned with the actual app/src/main/assets location in the repository.
     const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json"
     const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json.sig"

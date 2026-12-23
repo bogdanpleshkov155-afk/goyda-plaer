@@ -251,6 +251,11 @@ class CreditsActivity : Activity() {
 
     private fun authorLogin() {
         if (isAuthor) { render(); return }
+        // Never open the editor against an empty document while the signed public list is still loading.
+        if (publicDocument == null) {
+            note.text = "Сначала дождись загрузки списка благодарностей. Повтори вход через секунду."
+            return
+        }
         val input = EditText(this).apply {
             hint = "GitHub fine-grained token"
             setSingleLine(true)
@@ -350,7 +355,9 @@ class CreditsActivity : Activity() {
                 val body = JSONObject().put("message", "Update credits list (sequence $publishedSequence)")
                     .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("sha", sha)
                 request("PUT", "https://api.github.com/repos/bogdanpleshkov155-afk/goyda-plaer/contents/app/src/main/assets/credits.json", token, body)
-                "OK"
+                // A successful PUT only updates the private source. Do not clear the local draft
+                // until Actions has published a matching JSON + valid signature to the public repo.
+                if (waitForSignedPublication(publishedSequence)) "OK" else "PENDING"
             } catch (e: Exception) { e.message ?: "Ошибка публикации" }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -358,10 +365,70 @@ class CreditsActivity : Activity() {
                 if (result == "OK") {
                     document.put("sequence", maxOf(document.optInt("sequence", 0), publishedSequence))
                     clearDraft()
-                    note.text = "Список опубликован (версия $publishedSequence). Локальный черновик очищен. GitHub Actions создаёт подпись; приложение примет обновление после успешной проверки подписи."
-                } else note.text = "Не удалось опубликовать: $result"
+                    note.text = "Список опубликован и подпись проверена (версия $publishedSequence). Обновление доступно всем пользователям."
+                } else if (result == "PENDING") {
+                    document.put("sequence", maxOf(document.optInt("sequence", 0), publishedSequence))
+                    persistDraft()
+                    note.text = "GitHub принял список (версия $publishedSequence), но публичная подпись ещё не появилась. Черновик сохранён на устройстве — он не потерян. Повтори публикацию позже."
+                } else note.text = "Не удалось опубликовать: $result. Черновик сохранён на устройстве."
                 render()
             }
+        }
+    }
+
+    private fun waitForSignedPublication(expectedSequence: Int): Boolean {
+        for (attempt in 0 until 12) {
+            try {
+                val stamp = "${System.currentTimeMillis()}_${attempt}"
+                val jsonBytes = fetchPublicCredits("https://raw.githubusercontent.com/bogdanpleshkov155-afk/Goyda-credits/main/credits.json?v=$stamp")
+                val signature = String(
+                    fetchPublicCredits("https://raw.githubusercontent.com/bogdanpleshkov155-afk/Goyda-credits/main/credits.json.sig?v=$stamp"),
+                    Charsets.UTF_8
+                )
+                if (CreditsStore.verify(jsonBytes, signature)) {
+                    val sequence = JSONObject(String(jsonBytes, Charsets.UTF_8)).optInt("sequence", -1)
+                    if (sequence >= expectedSequence) return true
+                }
+            } catch (_: Exception) {
+                // Actions may still be signing or publishing; keep the draft until a later attempt.
+            }
+            if (attempt < 11) {
+                try { Thread.sleep(2500L) } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
+            }
+        }
+        return false
+    }
+
+    private fun fetchPublicCredits(address: String): ByteArray {
+        val connection = URL(address).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+            connection.setRequestProperty("Pragma", "no-cache")
+            require(connection.url.protocol == "https" && connection.url.host == "raw.githubusercontent.com") {
+                "Недоверенный адрес публичного списка"
+            }
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("HTTP ${connection.responseCode}")
+            }
+            return connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    require(output.size() <= MAX_CREDITS_BYTES) { "Публичный список слишком большой" }
+                }
+                output.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -402,7 +469,18 @@ class CreditsActivity : Activity() {
     }
 
     private fun restoreDraft(): Boolean {
-        val raw = draftPrefs.getString(DRAFT_KEY, null) ?: return false
+        val raw = draftPrefs.getString(DRAFT_KEY, null)
+        if (raw == null) {
+            // A clean author session starts from the verified public list, never from an empty object or stale APK asset.
+            val fallback = publicDocument
+            document = if (fallback != null) JSONObject(fallback.toString()) else {
+                val bundled = assets.open("credits.json").use { input ->
+                    JSONObject(String(input.readBytes(), Charsets.UTF_8))
+                }
+                bundled
+            }
+            return false
+        }
         return try {
             val draft = JSONObject(raw)
             validateDocument(draft)

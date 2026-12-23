@@ -12,14 +12,11 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * Список благодарностей. Источник: подписанный JSON из репозитория (если задан публичный ключ),
- * иначе — встроенный в APK файл. Подпись ECDSA P-256 (SHA256withECDSA), приватный ключ только в GitHub Secrets.
- * Версия списка (sequence) не понижается: старый подписанный файл не применяется.
+ * Signed public credits list. Remote JSON and signature are fetched with cache-busting
+ * URLs as a pair, because a CDN can otherwise return a new JSON with an old signature.
  */
 internal object CreditsStore {
-    /** Публичный ключ в DER/Base64. Пусто — удалённые обновления отключены, показывается встроенный список. */
     const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
-    // Keep remote URLs aligned with the actual app/src/main/assets location in the repository.
     const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json"
     const val REMOTE_SIG = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json.sig"
     private const val MAX_BYTES = 512 * 1024
@@ -39,13 +36,17 @@ internal object CreditsStore {
         } catch (_: Exception) { null }
 
         if (PUBLIC_KEY_B64.isNotBlank()) {
-            try {
-                val bytes = fetch(REMOTE_JSON)
-                val sig = String(fetch(REMOTE_SIG), Charsets.UTF_8)
-                if (verify(bytes, sig)) {
+            var lastError: Exception? = null
+            // Retry the pair together. Each attempt gets a unique URL so GitHub's CDN
+            // cannot mix a freshly published JSON with a stale cached signature.
+            repeat(4) { attempt ->
+                try {
+                    val cacheKey = "${System.currentTimeMillis()}_${attempt}_${System.nanoTime()}"
+                    val bytes = fetch("$REMOTE_JSON?v=$cacheKey")
+                    val sig = String(fetch("$REMOTE_SIG?v=$cacheKey"), Charsets.UTF_8)
+                    if (!verify(bytes, sig)) throw IllegalStateException("Подпись не совпадает с JSON")
                     val remote = parse(bytes, "с сервера, подпись проверена")
                     if (cached == null || remote.sequence >= cached.sequence) {
-                        // Сначала пишем временные файлы, затем атомарно заменяем кэш.
                         val jsonTmp = File(context.filesDir, "$CACHE_JSON.tmp")
                         val sigTmp = File(context.filesDir, "$CACHE_SIG.tmp")
                         jsonTmp.writeBytes(bytes)
@@ -60,8 +61,17 @@ internal object CreditsStore {
                         }
                         return remote
                     }
+                    return cached
+                } catch (e: Exception) {
+                    lastError = e
+                    if (attempt < 3) try { Thread.sleep(900L * (attempt + 1)) } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
                 }
-            } catch (_: Exception) { }
+            }
+            if (cached != null) return cached
+            if (lastError != null) throw IllegalStateException("Не удалось получить проверенный список: ${lastError.message}", lastError)
         }
         if (cached != null) return cached
         val bundled = context.assets.open("credits.json").use { it.readBytes() }
@@ -72,10 +82,10 @@ internal object CreditsStore {
         if (PUBLIC_KEY_B64.isBlank()) return false
         return try {
             val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(PUBLIC_KEY_B64, Base64.DEFAULT)))
-            val v = Signature.getInstance("SHA256withECDSA")
-            v.initVerify(key)
-            v.update(data)
-            v.verify(Base64.decode(signatureB64.trim(), Base64.DEFAULT))
+            val verifier = Signature.getInstance("SHA256withECDSA")
+            verifier.initVerify(key)
+            verifier.update(data)
+            verifier.verify(Base64.decode(signatureB64.trim(), Base64.DEFAULT))
         } catch (_: Exception) { false }
     }
 
@@ -90,9 +100,11 @@ internal object CreditsStore {
     private fun fetch(url: String): ByteArray {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+            conn.setRequestProperty("Pragma", "no-cache")
             require(conn.url.protocol == "https" && conn.url.host == "raw.githubusercontent.com") { "Недоверенный адрес источника" }
             if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}")
             return conn.inputStream.use { input ->

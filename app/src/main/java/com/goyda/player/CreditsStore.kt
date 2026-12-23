@@ -12,8 +12,9 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * Signed public credits list (0.8.5.10; cache-pair retry). Remote JSON and signature are fetched with cache-busting
- * URLs as a pair, because a CDN can otherwise return a new JSON with an old signature.
+ * Signed public credits list.
+ * If the network or signature check fails, use the last verified cache,
+ * then the bundled list. A network failure must never leave the screen empty.
  */
 internal object CreditsStore {
     const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
@@ -35,10 +36,8 @@ internal object CreditsStore {
             } else null
         } catch (_: Exception) { null }
 
+        var lastError: Exception? = null
         if (PUBLIC_KEY_B64.isNotBlank()) {
-            var lastError: Exception? = null
-            // Retry the pair together. Each attempt gets a unique URL so GitHub's CDN
-            // cannot mix a freshly published JSON with a stale cached signature.
             for (attempt in 0 until 4) {
                 try {
                     val cacheKey = "${System.currentTimeMillis()}_${attempt}_${System.nanoTime()}"
@@ -70,12 +69,14 @@ internal object CreditsStore {
                     }
                 }
             }
-            if (cached != null) return cached
-            if (lastError != null) throw IllegalStateException("Не удалось получить проверенный список: ${lastError.message}", lastError)
         }
+
+        // Never fail the entire screen just because GitHub/CDN is unavailable.
         if (cached != null) return cached
-        val bundled = context.assets.open("credits.json").use { it.readBytes() }
-        return parse(bundled, "встроенный список приложения")
+
+        val bundledBytes = context.assets.open("credits.json").use { it.readBytes() }
+        val fallback = parse(bundledBytes, "встроенный список приложения (резервный режим)")
+        return fallback
     }
 
     fun verify(data: ByteArray, signatureB64: String): Boolean {

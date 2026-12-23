@@ -1,5 +1,5 @@
 {
-  "sequence": 14,
+  "sequence": 15,
   "categories": [
     {
       "id": "developers",
@@ -36,16 +36,9 @@
           "description": "",
           "note": "босс мафии",
           "links": []
-        },
-        {
-          "name": "вовоклкоуоуо",
-          "description": "",
-          "note": "",
-          "links": []
         }
       ],
       "order": 2
     }
   ]
 }
-

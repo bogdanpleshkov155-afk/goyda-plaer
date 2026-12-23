@@ -11,11 +11,7 @@ import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
-/**
- * Signed public credits list.
- * If the network or signature check fails, use the last verified cache,
- * then the bundled list. A network failure must never leave the screen empty.
- */
+/** Signed public credits list with a copyable explanation when remote loading fails. */
 internal object CreditsStore {
     const val PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=="
     const val REMOTE_JSON = "https://raw.githubusercontent.com/bogdanpleshkov155-afk/goyda-plaer/main/app/src/main/assets/credits.json"
@@ -36,16 +32,24 @@ internal object CreditsStore {
             } else null
         } catch (_: Exception) { null }
 
-        var lastError: Exception? = null
-        if (PUBLIC_KEY_B64.isNotBlank()) {
+        var lastDiagnostic: String? = null
+        if (PUBLIC_KEY_B64.isBlank()) {
+            lastDiagnostic = "Ключ проверки подписи пустой."
+        } else {
             for (attempt in 0 until 4) {
+                var stage = "подключение к GitHub"
                 try {
                     val cacheKey = "${System.currentTimeMillis()}_${attempt}_${System.nanoTime()}"
+                    stage = "загрузка credits.json"
                     val bytes = fetch("$REMOTE_JSON?v=$cacheKey")
+                    stage = "загрузка credits.json.sig"
                     val sig = String(fetch("$REMOTE_SIG?v=$cacheKey"), Charsets.UTF_8)
+                    stage = "проверка цифровой подписи"
                     if (!verify(bytes, sig)) throw IllegalStateException("Подпись не совпадает с JSON")
+                    stage = "проверка структуры JSON"
                     val remote = parse(bytes, "с сервера, подпись проверена")
                     if (cached == null || remote.sequence >= cached.sequence) {
+                        stage = "сохранение проверенного списка"
                         val jsonTmp = File(context.filesDir, "$CACHE_JSON.tmp")
                         val sigTmp = File(context.filesDir, "$CACHE_SIG.tmp")
                         jsonTmp.writeBytes(bytes)
@@ -62,7 +66,8 @@ internal object CreditsStore {
                     }
                     return cached
                 } catch (e: Exception) {
-                    lastError = e
+                    val message = e.message?.take(700) ?: "без описания"
+                    lastDiagnostic = "Этап: $stage\nПопытка: ${attempt + 1} из 4\nТип: ${e.javaClass.simpleName}\nСообщение: $message"
                     if (attempt < 3) try { Thread.sleep(900L * (attempt + 1)) } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         break
@@ -71,12 +76,18 @@ internal object CreditsStore {
             }
         }
 
-        // Never fail the entire screen just because GitHub/CDN is unavailable.
-        if (cached != null) return cached
+        if (cached != null) {
+            return Loaded(cached.doc, cached.sequence, cached.source, lastDiagnostic ?: "Удалённый список недоступен; использован проверенный кэш.")
+        }
 
         val bundledBytes = context.assets.open("credits.json").use { it.readBytes() }
         val fallback = parse(bundledBytes, "встроенный список приложения (резервный режим)")
-        return fallback
+        return Loaded(
+            fallback.doc,
+            fallback.sequence,
+            fallback.source,
+            lastDiagnostic ?: "Удалённый список недоступен; использован встроенный список."
+        )
     }
 
     fun verify(data: ByteArray, signatureB64: String): Boolean {

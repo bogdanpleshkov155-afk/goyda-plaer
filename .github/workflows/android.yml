@@ -81,3 +81,5 @@ jobs:
             dist/GoydaPlayer_0.8.5.20_GOYDIFICATION.zip
           if-no-files-found: error
 # Rebuild after restoring the original app identity and palette.
+
+# Trigger build for smart queue screen navigation fix in 0.8.5.20.

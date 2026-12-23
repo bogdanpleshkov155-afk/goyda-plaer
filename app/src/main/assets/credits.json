@@ -1,5 +1,5 @@
 {
-  "sequence": 6,
+  "sequence": 7,
   "categories": [
     {
       "id": "developers",
@@ -19,7 +19,20 @@
           "note": ""
         }
       ]
+    },
+    {
+      "id": "category_1798009525525",
+      "title": "р",
+      "hidden": false,
+      "people": [
+        {
+          "name": "н",
+          "description": "в",
+          "note": "",
+          "links": []
+        }
+      ],
+      "order": 2
     }
   ]
 }
-

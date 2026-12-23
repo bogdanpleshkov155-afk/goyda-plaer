@@ -80,3 +80,4 @@ jobs:
             dist/*.apk
             dist/GoydaPlayer_0.8.5.18_GOYDIFICATION.zip
           if-no-files-found: error
+# Rebuild after restoring the original app identity and palette.

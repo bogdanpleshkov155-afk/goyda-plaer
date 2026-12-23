@@ -25,6 +25,8 @@ class CreditsActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var note: TextView
+    private lateinit var copyDiagnosticButton: Button
+    private var currentDiagnostic: String? = null
     private var document = JSONObject()
     @Volatile private var publicDocument: JSONObject? = null
     private var authorToken: String? = null
@@ -47,6 +49,17 @@ class CreditsActivity : Activity() {
         root.addView(TextView(this).apply { text = "Благодарности"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD })
         note = TextView(this).apply { textSize = 12f; setPadding(0, dp(6), 0, dp(10)) }
         root.addView(note)
+        copyDiagnosticButton = Button(this).apply {
+            text = "Копировать ошибку загрузки"
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                val report = currentDiagnostic ?: return@setOnClickListener
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Ошибка загрузки благодарностей", report))
+                android.widget.Toast.makeText(this@CreditsActivity, "Диагностика скопирована", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(copyDiagnosticButton)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         actions.addView(Button(this).apply { text = "Режим автора / управление списком"; setOnClickListener { authorLogin() } })
         root.addView(actions)
@@ -174,10 +187,12 @@ class CreditsActivity : Activity() {
                 if (loaded == null) { note.text = "Не удалось загрузить список благодарностей: ${loadError ?: "неизвестная ошибка"}"; return@runOnUiThread }
                 // Keep a verified public fallback even if an old local draft is corrupt.
                 publicDocument = JSONObject(loaded.doc.toString())
+                currentDiagnostic = loaded.diagnostic?.let { "Goyda Player — диагностика загрузки списка благодарностей\\nИсточник: ${loaded.source}\\nВерсия списка: ${loaded.sequence}\\nПричина перехода на резервный список: $it" }
+                copyDiagnosticButton.visibility = if (currentDiagnostic == null) android.view.View.GONE else android.view.View.VISIBLE
                 val hasLocalDraft = draftPrefs.contains(DRAFT_KEY)
                 if (!hasLocalDraft) {
                     document = JSONObject(loaded.doc.toString())
-                    if (!isAuthor) note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
+                    if (!isAuthor) note.text = if (loaded.diagnostic == null) "Источник: ${loaded.source}. Публичный список доступен только для просмотра." else "Источник: ${loaded.source}. Удалённый список не загрузился; показан резервный. Нажми «Копировать ошибку загрузки», чтобы отправить диагностику."
                 }
                 render()
             }

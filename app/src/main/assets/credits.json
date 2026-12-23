@@ -1,5 +1,5 @@
 {
-  "sequence": 15,
+  "sequence": 16,
   "categories": [
     {
       "id": "developers",
@@ -35,6 +35,12 @@
           "name": "Жасмин",
           "description": "",
           "note": "босс мафии",
+          "links": []
+        },
+        {
+          "name": "5",
+          "description": "",
+          "note": "",
           "links": []
         }
       ],

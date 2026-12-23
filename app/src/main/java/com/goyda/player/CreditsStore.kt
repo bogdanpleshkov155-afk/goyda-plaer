@@ -12,7 +12,7 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * Signed public credits list. Remote JSON and signature are fetched with cache-busting
+ * Signed public credits list (0.8.5.10). Remote JSON and signature are fetched with cache-busting
  * URLs as a pair, because a CDN can otherwise return a new JSON with an old signature.
  */
 internal object CreditsStore {

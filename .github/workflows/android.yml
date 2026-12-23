@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}
+  group: goyda-player-android-${{ github.ref }}-0.8.5.20
   cancel-in-progress: false
 
 jobs:

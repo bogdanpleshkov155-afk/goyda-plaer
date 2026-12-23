@@ -1,5 +1,5 @@
 {
-  "sequence": 1,
+  "sequence": 13,
   "categories": [
     {
       "id": "developers",
@@ -10,10 +10,35 @@
         {
           "name": "Богдан",
           "description": "Автор Goyda Player",
-          "links": [{"label": "GitHub", "url": "https://github.com/bogdanpleshkov155-afk"}],
+          "links": [
+            {
+              "label": "GitHub",
+              "url": "https:\/\/github.com\/bogdanpleshkov155-afk"
+            }
+          ],
           "note": ""
         }
       ]
+    },
+    {
+      "id": "category_1798020717064",
+      "title": "тестеры",
+      "hidden": false,
+      "people": [
+        {
+          "name": "Игорь",
+          "description": "",
+          "note": "валенок",
+          "links": []
+        },
+        {
+          "name": "Жасмин",
+          "description": "",
+          "note": "босс мафии",
+          "links": []
+        }
+      ],
+      "order": 2
     }
   ]
 }

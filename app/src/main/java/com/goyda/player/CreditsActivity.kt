@@ -207,27 +207,18 @@ class CreditsActivity : Activity() {
             hint = "GitHub fine-grained token"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            // Keep the native EditText selection toolbar (Select all / Copy / Paste).
+            // Never inspect or insert clipboard contents automatically.
+            isFocusable = true
+            isFocusableInTouchMode = true
             isLongClickable = true
-            setTextIsSelectable(true)
+            setTextIsSelectable(false)
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(input)
-            addView(Button(this@CreditsActivity).apply {
-                text = "Вставить из буфера обмена"
-                setOnClickListener {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    val clip = clipboard.primaryClip
-                    val pasted = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this@CreditsActivity)?.toString() else null
-                    if (!pasted.isNullOrBlank()) {
-                        input.setText(pasted.trim())
-                        input.setSelection(input.text.length)
-                    } else {
-                        note.text = "Буфер обмена пуст. Скопируй токен в GitHub и нажми эту кнопку ещё раз."
-                    }
-                }
-            })
         }
         AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
             .setView(panel).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->

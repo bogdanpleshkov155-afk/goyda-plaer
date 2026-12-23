@@ -3477,7 +3477,7 @@ class MainActivity : AppCompatActivity() {
         tool("Слепой выбор", "Выбери одну из закрытых карточек. Название и исполнитель откроются только после выбора.") {
             showBlindChoiceCards()
         }
-        tool("Умная очередь похожих песен", "Сравнивает исполнителя, альбом, жанр и папку текущей песни.") { enqueueSimilarTracks() }
+        tool("Умная очередь похожих песен", "Открой подбор похожих треков и собери следующую очередь.") { showSimilarQueueScreen() }
         tool("Музыкальный календарь", "Показывает дни, когда ты запускал музыку, и количество прослушиваний.") { showMusicCalendar() }
         tool("Музыкальный паспорт", "Сводка библиотеки, любимых исполнителей и музыкальной активности.") { showMusicPassport() }
         tool("Резервные копии и M3U", "Экспорт/импорт настроек, истории и плейлистов.") { showBackupAndM3u() }
@@ -3671,6 +3671,110 @@ class MainActivity : AppCompatActivity() {
                     4 -> appearanceProfilesImportLauncher.launch(arrayOf("application/json", "text/*"))
                 }
             }.setNegativeButton("Закрыть", null).show()
+    }
+
+    private fun showSimilarQueueScreen(initialSeed: Track? = controller?.currentMediaItem?.localConfiguration?.uri?.let { uri -> tracks.firstOrNull { it.uri == uri } }) {
+        currentScreen = SCREEN_GROUPS
+        toolbarTitle.text = "Умная очередь"
+        contentHost.removeAllViews()
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(24))
+        }
+        var selectedSeed: Track? = initialSeed
+        var suggestions: List<Track> = emptyList()
+        val seedLabel = label("", 15f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD }
+        val hintLabel = label("", 13f, COLOR_MUTED).apply { setPadding(0, dp(6), 0, dp(12)) }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun calculate(seed: Track): List<Track> {
+            val pool = tracks.filter { it.uri != seed.uri && !blacklistedUris.contains(it.uri.toString()) }
+            fun norm(value: String) = value.trim().lowercase(Locale.ROOT).replace('ё', 'е')
+            fun genres(track: Track) = track.genre.split(",", ";", "/").map { norm(it) }.filter { it.isNotBlank() }.toSet()
+            val artist = norm(seed.artist)
+            val album = norm(seed.album)
+            val folder = norm(seed.folderName)
+            val seedGenres = genres(seed)
+            val history = readHistoryCounts()
+            return pool.map { candidate ->
+                var score = 0
+                if (artist.isNotBlank() && norm(candidate.artist) == artist) score += 6
+                if (album.isNotBlank() && norm(candidate.album) == album) score += 5
+                if (folder.isNotBlank() && norm(candidate.folderName) == folder) score += 2
+                score += seedGenres.intersect(genres(candidate)).size * 4
+                if (seed.year > 0 && candidate.year > 0 && kotlin.math.abs(seed.year - candidate.year) <= 2) score += 1
+                if ((history[candidate.uri.toString()] ?: 0) == 0) score += 1
+                candidate to score
+            }.filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<Track, Int>> { it.second }
+                    .thenBy { history[it.first.uri.toString()] ?: 0 }
+                    .thenBy { it.first.title.lowercase(Locale.ROOT) })
+                .map { it.first }.take(25)
+        }
+        fun render() {
+            rows.removeAllViews()
+            val seed = selectedSeed
+            if (seed == null) {
+                seedLabel.text = "Выбери отправной трек"
+                hintLabel.text = "Можно взять текущую песню или выбрать любую из библиотеки."
+                suggestions = emptyList()
+                return
+            }
+            suggestions = calculate(seed)
+            seedLabel.text = "Отправная песня: ${seed.title}"
+            hintLabel.text = if (suggestions.isEmpty()) "Похожих треков не найдено. Попробуй другую песню или обнови теги жанра/исполнителя."
+                else "Найдено похожих треков: ${suggestions.size}. Нажми «Добавить в очередь», чтобы поставить их после текущей песни."
+            suggestions.forEachIndexed { index, track ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { playTrackList(suggestions, track) }
+                }
+                row.addView(label("${index + 1}. ${track.title}", 14f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
+                row.addView(label("${track.artist} · ${track.album}", 12f, COLOR_MUTED))
+                rows.addView(row, matchWidth())
+                rows.addView(View(this).apply { setBackgroundColor(COLOR_DIVIDER) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+            }
+        }
+        body.addView(label("УМНАЯ ОЧЕРЕДЬ", 12f, COLOR_ACCENT).apply { typeface = Typeface.DEFAULT_BOLD })
+        body.addView(seedLabel, matchWidth())
+        body.addView(hintLabel, matchWidth())
+        body.addView(Button(this).apply {
+            text = "Выбрать отправную песню"
+            isAllCaps = false
+            setOnClickListener {
+                if (tracks.isEmpty()) {
+                    hintLabel.text = "Сначала просканируй музыкальную библиотеку."
+                } else {
+                    val options = tracks.sortedBy { it.title.lowercase(Locale.ROOT) }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Отправная песня")
+                        .setItems(options.map { "${it.title} — ${it.artist}" }.toTypedArray()) { _, which ->
+                            selectedSeed = options[which]
+                            render()
+                        }.setNegativeButton("Отмена", null).show()
+                }
+            }
+        }, matchWidth())
+        body.addView(Button(this).apply {
+            text = "Добавить в очередь"
+            isAllCaps = false
+            setOnClickListener {
+                val player = controller
+                val items = suggestions
+                if (player == null) {
+                    hintLabel.text = "Плеер ещё подключается. Попробуй через секунду."
+                } else if (items.isEmpty()) {
+                    hintLabel.text = "Сначала выбери песню, для которой нужно подобрать продолжение."
+                } else {
+                    items.forEach { player.addMediaItem(mediaItemFor(it)) }
+                    hintLabel.text = "Готово: добавлено в очередь ${items.size} похожих треков."
+                }
+            }
+        }, matchWidth())
+        body.addView(rows, matchWidth())
+        render()
+        contentHost.addView(ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun enqueueSimilarTracks(seed: Track? = controller?.currentMediaItem?.localConfiguration?.uri?.let { uri -> tracks.firstOrNull { it.uri == uri } }) {

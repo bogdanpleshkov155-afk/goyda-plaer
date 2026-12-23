@@ -3737,7 +3737,7 @@ class MainActivity : AppCompatActivity() {
                 rows.addView(View(this).apply { setBackgroundColor(COLOR_DIVIDER) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
             }
         }
-        body.addView(label("УМНАЯ ОЧЕРЕДЬ", 12f, COLOR_ACCENT).apply { typeface = Typeface.DEFAULT_BOLD })
+        body.addView(label("УМНАЯ ОЧЕРЕДЬ", 12f, COLOR_ORANGE).apply { typeface = Typeface.DEFAULT_BOLD })
         body.addView(seedLabel, matchWidth())
         body.addView(hintLabel, matchWidth())
         body.addView(Button(this).apply {

@@ -153,8 +153,10 @@ class CreditsActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (loaded == null) { note.text = "Не удалось загрузить список благодарностей."; return@runOnUiThread }
-                document = JSONObject(loaded.doc.toString())
-                note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
+                if (!isAuthor) {
+                    document = JSONObject(loaded.doc.toString())
+                    note.text = "Источник: ${loaded.source}. Публичный список доступен только для просмотра."
+                }
                 render()
             }
         }

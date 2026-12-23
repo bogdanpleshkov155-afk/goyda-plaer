@@ -206,9 +206,10 @@ class CreditsActivity : Activity() {
         val input = EditText(this).apply {
             hint = "GitHub fine-grained token"
             setSingleLine(true)
-            // A normal editable password field: Android owns the native
-            // insertion handle, long-press Paste menu and IME clipboard UI.
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            // Use an ordinary text input so Gboard keeps its full toolbar,
+            // including Clipboard. The token is only held in memory.
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -234,10 +235,17 @@ class CreditsActivity : Activity() {
                     }
                 }
             }.create()
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.setOnShowListener {
+            dialog.window?.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            )
             input.requestFocus()
-            input.post { input.requestFocus() }
+            input.post {
+                input.requestFocus()
+                val keyboard = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                keyboard.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
         }
         dialog.show()
     }

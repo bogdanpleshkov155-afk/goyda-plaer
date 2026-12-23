@@ -75,3 +75,29 @@ jobs:
           SEQUENCE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sequence"])' "$CREDITS_FILE")"
           git commit -m "Sign credits list (sequence $SEQUENCE)"
           git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Publish signed credits to public repository
+        uses: actions/checkout@v4
+        with:
+          repository: bogdanpleshkov155-afk/Goyda-credits
+          token: ${{ secrets.CREDITS_PUBLIC_REPO_TOKEN }}
+          path: public-credits
+          fetch-depth: 0
+
+      - name: Update public credits files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp app/src/main/assets/credits.json public-credits/credits.json
+          cp app/src/main/assets/credits.json.sig public-credits/credits.json.sig
+          cd public-credits
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add credits.json credits.json.sig
+          if git diff --cached --quiet; then
+            echo "Public credits are already up to date."
+            exit 0
+          fi
+          SEQUENCE="$(python3 -c 'import json; print(json.load(open("credits.json"))["sequence"])')"
+          git commit -m "Publish signed credits list (sequence $SEQUENCE)"
+          git push origin HEAD:main

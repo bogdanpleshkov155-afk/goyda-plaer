@@ -43,7 +43,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/credits-signing-key.pem"
           openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -noout
 
-          EXPECTED_PUBLIC_KEY='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErv6vaf3ci4GKkdYXR1fqGrWKNncUvZcB5CYyIq6pv66z2PjL2cfM95tiKKNGwfYMfLwo6Jm7/ifkajWxGmvoLw=='
+          EXPECTED_PUBLIC_KEY='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKBQdMO/fI8wj85uXQ7G+DwGcMR8vQ2YvWRnriI2zlxq2RfYG1fZ70PL6UP3SWaKET7Xcv+gE83j3V0Ia2Zfskw=='
           ACTUAL_PUBLIC_KEY="$(openssl pkey -in "$RUNNER_TEMP/credits-signing-key.pem" -pubout -outform DER 2>/dev/null | base64 -w0)"
           if [[ "$ACTUAL_PUBLIC_KEY" != "$EXPECTED_PUBLIC_KEY" ]]; then
             echo "::error::The configured private key does not match CreditsStore.PUBLIC_KEY_B64. Refusing to publish an unusable signature."

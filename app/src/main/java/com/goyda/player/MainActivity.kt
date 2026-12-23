@@ -1190,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
         menuItems.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         menuScroll.addView(menuItems)
         drawer.addView(menuScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(10) })
-        drawerFooterLabel = label("Goyda Player  ·  0.7.20", 11f, COLOR_MUTED).apply { setPadding(dp(22), dp(10), dp(12), dp(14)) }
+        drawerFooterLabel = label("Goyda Player  ·  ${BuildConfig.VERSION_NAME}", 11f, COLOR_MUTED).apply { setPadding(dp(22), dp(10), dp(12), dp(14)) }
         drawer.addView(drawerFooterLabel, matchWidth())
         return drawer
     }

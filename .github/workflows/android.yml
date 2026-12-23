@@ -40,7 +40,7 @@ jobs:
           BASE="$RUNNER_TEMP/goyda-0.7.21"
           mkdir -p "$BASE"
           unzip -q "$ARCHIVE" -d "$BASE"
-          BASE_ROOT="$(find "$BASE" -type f -name settings.gradle.kts -printf '%h\\n' | head -1)"
+          BASE_ROOT="$(find "$BASE" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
           test -n "$BASE_ROOT" || { echo "0.7.21 project root not found"; exit 1; }
           BASE_SRC="$BASE_ROOT/app/src/main/java/com/goyda/player"
           LIVE_SRC="app/src/main/java/com/goyda/player"

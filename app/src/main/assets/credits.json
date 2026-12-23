@@ -1,5 +1,5 @@
 {
-  "sequence": 8,
+  "sequence": 9,
   "categories": [
     {
       "id": "developers",
@@ -49,6 +49,12 @@
           "name": "мишка",
           "description": "еблан",
           "note": "конченый (сам добавил)",
+          "links": []
+        },
+        {
+          "name": "денчик",
+          "description": "еблан #1",
+          "note": "конченый #1",
           "links": []
         }
       ],

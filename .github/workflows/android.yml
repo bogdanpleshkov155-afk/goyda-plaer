@@ -1,4 +1,4 @@
-name: Goyda Player 0.8.5.9 Full Goydification
+name: Goyda Player 0.8.5.10 Full Goydification
 
 on:
   workflow_dispatch:
@@ -10,7 +10,6 @@ on:
 permissions:
   contents: read
 
-# Keep only the newest build for this branch; cancel older queued/running attempts.
 concurrency:
   group: goyda-player-android-${{ github.ref }}
   cancel-in-progress: true
@@ -19,22 +18,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Restore playback engine from last 0.7.21 source
         shell: bash
         run: |
@@ -45,19 +40,16 @@ jobs:
           BASE="$RUNNER_TEMP/goyda-0.7.21"
           mkdir -p "$BASE"
           unzip -q "$ARCHIVE" -d "$BASE"
-          BASE_ROOT="$(find "$BASE" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
+          BASE_ROOT="$(find "$BASE" -type f -name settings.gradle.kts -printf '%h\\n' | head -1)"
           test -n "$BASE_ROOT" || { echo "0.7.21 project root not found"; exit 1; }
           BASE_SRC="$BASE_ROOT/app/src/main/java/com/goyda/player"
           LIVE_SRC="app/src/main/java/com/goyda/player"
           test -f "$BASE_SRC/PlaybackService.kt" || { echo "0.7.21 PlaybackService.kt missing"; exit 1; }
           cp "$BASE_SRC/PlaybackService.kt" "$LIVE_SRC/PlaybackService.kt"
-          # Keep the current fixed GainAudioProcessor.kt. The 0.7.21 copy
-          # contains the self-copy bug reported in ERROR_CODE_FAILED_RUNTIME_CHECK.
           echo "Restored playback engine from $ARCHIVE"
           sha256sum "$LIVE_SRC/PlaybackService.kt"
           if [[ -f "$LIVE_SRC/GainAudioProcessor.kt" ]]; then sha256sum "$LIVE_SRC/GainAudioProcessor.kt"; fi
-
-      - name: Validate Goydified 0.8.5.9 project
+      - name: Validate Goydified 0.8.5.10 project
         shell: bash
         run: |
           set -euo pipefail
@@ -65,29 +57,26 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.5.9"' app/build.gradle.kts
-          grep -q 'versionCode = 78' app/build.gradle.kts
+          grep -q 'versionName = "0.8.5.10"' app/build.gradle.kts
+          grep -q 'versionCode = 79' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
-
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
-
       - name: Prepare APK and rebuilt source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
           cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.5.9_GOYDIFIED.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          zip -qr dist/GoydaPlayer_0.8.5.10_GOYDIFIED.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.5.9_GOYDIFIED.zip
-
+          test -s dist/GoydaPlayer_0.8.5.10_GOYDIFIED.zip
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.5.9-GOYDIFIED
+          name: Goyda-Player-0.8.5.10-GOYDIFIED
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.5.9_GOYDIFIED.zip
+            dist/GoydaPlayer_0.8.5.10_GOYDIFIED.zip
           if-no-files-found: error

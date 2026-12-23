@@ -1,5 +1,5 @@
 {
-  "sequence": 17,
+  "sequence": 18,
   "categories": [
     {
       "id": "developers",
@@ -39,6 +39,20 @@
         }
       ],
       "order": 2
+    },
+    {
+      "id": "category_1798054822247",
+      "title": "Отдельная благодарность",
+      "hidden": false,
+      "people": [
+        {
+          "name": "Владимир Владимирович Путин",
+          "description": "Президенте",
+          "note": "",
+          "links": []
+        }
+      ],
+      "order": 3
     }
   ]
 }

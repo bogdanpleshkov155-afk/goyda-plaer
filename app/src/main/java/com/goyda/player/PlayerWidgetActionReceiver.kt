@@ -21,12 +21,9 @@ class PlayerWidgetActionReceiver : BroadcastReceiver() {
                     PlayerWidgetProvider.ACTION_PLAY_PAUSE -> if (controller.isPlaying) controller.pause() else controller.play()
                     PlayerWidgetProvider.ACTION_NEXT -> controller.seekToNextMediaItem()
                 }
-                PlayerWidgetProvider.update(
-                    context,
-                    controller.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(),
-                    controller.currentMediaItem?.mediaMetadata?.artist?.toString().orEmpty(),
-                    controller.isPlaying
-                )
+                // PlaybackService owns widget rendering and retains the current cover path.
+                // Its Player.Listener updates the widget after play/pause/track transitions.
+                // Updating here without a cover path would replace the artwork with a placeholder.
             } catch (_: Exception) {
                 PlayerWidgetProvider.update(context)
             } finally {

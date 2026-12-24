@@ -231,6 +231,8 @@ class MainActivity : AppCompatActivity() {
     private var currentScreen = SCREEN_PLAYER
     private val drawerItemViews = mutableListOf<LinearLayout>()
     private var activeDrawerIndex = 0
+    private var goydaLogoTapCount = 0
+    private var goydaLogoTapWindowStartedAt = 0L
     private var requestedDrawerIndex = 3
     private var sortField = "title"
     private var sortDescending = false
@@ -1015,6 +1017,23 @@ class MainActivity : AppCompatActivity() {
     // Фирменные формулировки Goyda: только там, где они не мешают ясности интерфейса.
     // Названия приложения, технических функций и стандартных разделов остаются привычными.
     private fun goydaText(value: String): String = when (value) {
+        "Главная" -> "Штаб-квартира"
+        "Исполнители" -> "Легенды сцены"
+        "Альбомы" -> "Коллекции вайба"
+        "Треки" -> "Вся гойда"
+        "Жанры" -> "Музыкальные племена"
+        "Папки" -> "Музыкальные архивы"
+        "Закладки" -> "На потом, брат"
+        "Очередь" -> "На подходе"
+        "Плейлист по умолчанию" -> "Основной разгон"
+        "Мои сборники" -> "Мои сборки"
+        "Охота на копии" -> "Антиклон"
+        "Статистика разгона" -> "Статистика разгона"
+        "Чёрный список песен" -> "Чёрный список треков"
+        "Музыкальные инструменты" -> "Гойда-режимы"
+        "Настройки воспроизведения" -> "Настройки звука"
+        "Настройка главного экрана" -> "Настроить главную"
+        "Аудиоконвертер" -> "Конвертер аудио"
         "Сканировать новые песни" -> "Найти новую гойду"
         "Случайная песня" -> "Гойда дня"
         "Перемешать" -> "Гойда-микс"
@@ -1031,7 +1050,29 @@ class MainActivity : AppCompatActivity() {
         "Музыкальная рулетка выбрала:" -> "Гойда-рулетка выбрала:"
         "Новые способы выбирать музыку из твоей библиотеки." -> "Новые способы находить музыку в твоей библиотеке."
         "Пока ничего нет" -> "Пока здесь пусто — добавь музыку в библиотеку."
+        "Слепой выбор" -> "Судьба решит"
+        "Умная очередь похожих песен" -> "Следующая гойда"
+        "Музыкальный календарь" -> "Календарь разгона"
+        "Музыкальный паспорт" -> "Паспорт меломана"
         else -> value
+    }
+
+    private fun showGoydaEasterEgg() {
+        val prefs = getSharedPreferences("goyda_secrets", MODE_PRIVATE)
+        val discovered = prefs.getBoolean("first_secret_found", false)
+        prefs.edit().putBoolean("first_secret_found", true)
+            .putInt("secrets_found", prefs.getInt("secrets_found", 0) + if (discovered) 0 else 1).apply()
+        val lines = listOf(
+            "Ты нашёл тайный вход. Теперь музыка знает, кто здесь главный.",
+            "Семь нажатий. Один избранный. Гойда была рядом всё это время.",
+            "Разработчики предупреждали: не нажимать. Но кто их слушает?",
+            "Секрет открыт. Уровень гойды повышен. Обратно дороги нет."
+        )
+        AlertDialog.Builder(this)
+            .setTitle("💀 СЕКРЕТ РАСКРЫТ")
+            .setMessage(lines.random() + "\n\nНайдено секретов: " + prefs.getInt("secrets_found", 1))
+            .setPositiveButton("ГОЙДА!", null)
+            .show()
     }
 
     private fun label(textValue: String, size: Float, color: Int): TextView = TextView(this).apply {
@@ -1067,8 +1108,21 @@ class MainActivity : AppCompatActivity() {
             textSize = 25f
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
+            contentDescription = "Секретный знак Goyda Player"
             setTextColor(COLOR_ON_ACCENT)
             background = roundedBackground(COLOR_ORANGE, 16)
+            setOnClickListener {
+                val now = SystemClock.elapsedRealtime()
+                if (now - goydaLogoTapWindowStartedAt > 3500L) {
+                    goydaLogoTapCount = 0
+                    goydaLogoTapWindowStartedAt = now
+                }
+                goydaLogoTapCount++
+                if (goydaLogoTapCount >= 7) {
+                    goydaLogoTapCount = 0
+                    showGoydaEasterEgg()
+                }
+            }
         }
         drawerHeaderContainer.addView(identityMark, LinearLayout.LayoutParams(dp(46), dp(46)))
         drawerHeaderContainer.addView(label("Goyda Player", 22f, COLOR_ORANGE_DARK).apply {
@@ -3489,7 +3543,7 @@ class MainActivity : AppCompatActivity() {
         tool("Гойда судьбы (рулетка)", "Плеер сам случайно выбирает трек. Можно включить фильтры по избранному, истории, жанру или исполнителю.") {
             showMusicRouletteFilters()
         }
-        tool("Слепой выбор", "Выбери одну из закрытых карточек. Название и исполнитель откроются только после выбора.") {
+        tool("Судьба решит", "Шесть закрытых карточек. Выбери одну — остальные можно открыть после, чтобы узнать, что могло выпасть.") {
             showBlindChoiceCards()
         }
         tool("Умная очередь похожих песен", "Открой подбор похожих треков и собери следующую очередь.") { showSimilarQueueScreen() }
@@ -3553,7 +3607,7 @@ class MainActivity : AppCompatActivity() {
         val pool = tracks.filterNot { blacklistedUris.contains(it.uri.toString()) }
         setActiveDrawerItem(17)
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = "Слепой выбор"
+        toolbarTitle.text = "Судьба решит"
         contentHost.removeAllViews()
 
         val scroll = ScrollView(this).apply { setBackgroundColor(COLOR_WHITE) }
@@ -3574,7 +3628,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.12f
         })
-        intro.addView(label("Слепой выбор", 24f, COLOR_DARK).apply {
+        intro.addView(label("Судьба решит", 24f, COLOR_DARK).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setPadding(0, dp(5), 0, dp(4))
         })

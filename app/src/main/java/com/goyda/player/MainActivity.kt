@@ -883,15 +883,7 @@ class MainActivity : AppCompatActivity() {
         })
         super.onCreate(savedInstanceState)
         try {
-            // One-time recovery from the accidentally introduced orange identity.
-            // Respect any later palette choice, but make this correction only once.
-            if (!themePrefs.getBoolean("goyda_lavender_identity_migration_v1", false)) {
-                themePrefs.edit()
-                    .putString("palette", "Лавандовая")
-                    .remove("custom_accent_hex")
-                    .putBoolean("goyda_lavender_identity_migration_v1", true)
-                    .apply()
-            }
+            // Never overwrite the user's selected palette or custom accent during an app update.
             val audioPrefs = getSharedPreferences("playback_audio", MODE_PRIVATE)
             speed = audioPrefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 3.0f)
             pitch = audioPrefs.getFloat("playback_pitch", 1.0f).coerceIn(0.5f, 2.0f)

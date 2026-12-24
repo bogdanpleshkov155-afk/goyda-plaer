@@ -204,7 +204,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var repeatButton: TextView
     private lateinit var shuffleButton: TextView
     private lateinit var scanButton: Button
-    private lateinit var showMoreButton: Button
     private lateinit var list: LinearLayout
     private lateinit var waveformView: WaveformView
     private var audioVisualizerView: AudioVisualizerView? = null
@@ -225,7 +224,6 @@ class MainActivity : AppCompatActivity() {
     private val cachedScanByUri = mutableMapOf<String, Track>()
     private var lastScanCache: List<Track> = emptyList()
     private var hasCompletedInitialScan = false
-    private var displayedTrackCount = PAGE_SIZE
     private var lastSeenScanRevision = 0
     private var speed = 1.0f
     private var pitch = 1.0f
@@ -1135,9 +1133,9 @@ class MainActivity : AppCompatActivity() {
             Triple("secret_hunter", "Тайный агент", "Найди все три пасхалки.")
         )
         val secrets = listOf(
-            Triple("logo_seven_taps", "Семь нажатий", "Семь раз нажми на знак ♫ в шапке бокового меню."),
-            Triple("toolbar_long_press", "Долгое знакомство", "Удерживай надпись Goyda Player в верхней панели."),
-            Triple("cover_long_press", "Секрет обложки", "Попробуй удержать обложку текущего трека.")
+            "logo_seven_taps" to "Секрет №1",
+            "toolbar_long_press" to "Секрет №2",
+            "cover_long_press" to "Секрет №3"
         )
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1176,7 +1174,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dp(10))
         })
-        secrets.forEach { (id, title, hint) ->
+        secrets.forEach { (id, title) ->
             val found = foundSecrets.contains(id)
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1186,7 +1184,7 @@ class MainActivity : AppCompatActivity() {
             card.addView(label((if (found) "✦  " else "？  ") + if (found) title else "Секрет не найден", 15f, COLOR_DARK).apply {
                 typeface = Typeface.DEFAULT_BOLD
             })
-            card.addView(label(if (found) "Открыто. Можно искать дальше." else hint, 12f, COLOR_MUTED).apply {
+            card.addView(label(if (found) "Открыто. Ни слова больше." else "Не найдено. Никаких подсказок.", 12f, COLOR_MUTED).apply {
                 setPadding(0, dp(4), 0, 0)
             })
             body.addView(card, matchWidth())
@@ -2729,7 +2727,6 @@ class MainActivity : AppCompatActivity() {
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                displayedTrackCount = PAGE_SIZE
                 renderTrackList()
             }
             override fun afterTextChanged(s: Editable?) {}
@@ -2742,11 +2739,6 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(list)
         body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        showMoreButton = styleGoydaButton(Button(this), false).apply {
-            text = goydaText("Показать ещё")
-            setOnClickListener { displayedTrackCount += PAGE_SIZE; renderTrackList() }
-        }
-        body.addView(showMoreButton, matchWidth())
         scanButton = styleGoydaButton(Button(this), true).apply {
             text = goydaText("Сканировать новые песни")
             setOnClickListener { scanMusic() }
@@ -3080,7 +3072,6 @@ class MainActivity : AppCompatActivity() {
                 displayedTracksOverride = null
                 showingBookmarks = false
                 activeArtistFilter = null
-                displayedTrackCount = PAGE_SIZE
                 openPlaylistScreen(false)
             }
         }.setNegativeButton("Закрыть", null).setNeutralButton("＋ Создать", null).show().apply {
@@ -4510,7 +4501,6 @@ class MainActivity : AppCompatActivity() {
             } else {
                 restored.forEach { cachedScanByUri[it.uri.toString()] = it }
             }
-            displayedTrackCount = PAGE_SIZE
         } catch (_: Exception) {
             tracks.clear()
             getSharedPreferences(LIBRARY_PREFS, MODE_PRIVATE).edit().remove(LIBRARY_KEY).apply()
@@ -4795,7 +4785,6 @@ class MainActivity : AppCompatActivity() {
                         if (playlistName !in cueVirtualTracks && playlist.removeAll { it !in availableUris }) customPlaylistsChanged = true
                     }
                     if (customPlaylistsChanged) saveCustomPlaylists()
-                    displayedTrackCount = PAGE_SIZE
                     hasCompletedInitialScan = true
                     if (::scanButton.isInitialized) scanButton.isEnabled = true
                     val removed = candidates.size - tracks.size
@@ -5080,11 +5069,9 @@ class MainActivity : AppCompatActivity() {
             list.addView(label(if (query.isEmpty()) "Пока здесь тихо — добавь музыку в этот сборник." else "По этому запросу гойда не найдена.", 14f, COLOR_MUTED).apply {
                 setPadding(dp(18), dp(20), dp(18), dp(20))
             })
-            if (::showMoreButton.isInitialized) showMoreButton.visibility = View.GONE
             return
         }
-        val countToShow = minOf(displayedTrackCount, visibleTracks.size)
-        visibleTracks.take(countToShow).forEachIndexed { index, track ->
+        visibleTracks.forEachIndexed { index, track ->
             val selected = controller?.currentMediaItem?.localConfiguration?.uri == track.uri &&
                 (controller?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L) == track.cueStartMs
             val row = LinearLayout(this).apply {
@@ -5148,8 +5135,7 @@ class MainActivity : AppCompatActivity() {
                 leftMargin = dp(12); rightMargin = dp(12); bottomMargin = dp(7)
             })
         }
-        if (::showMoreButton.isInitialized) showMoreButton.visibility = if (countToShow < visibleTracks.size) View.VISIBLE else View.GONE
-        if (query.isNotEmpty() && ::status.isInitialized) status.text = "Показано $countToShow из ${visibleTracks.size} совпадений"
+        if (query.isNotEmpty() && ::status.isInitialized) status.text = "Найдено ${visibleTracks.size} совпадений"
     }
 
     /** Android 11+ требует явного разрешения на запись в файл, которым приложение не владеет. */
@@ -6254,7 +6240,6 @@ class MainActivity : AppCompatActivity() {
         @Volatile private var scanRevision: Int = 0
         @Volatile private var scanInProgress: Boolean = false
         private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-        private const val PAGE_SIZE = 200
         private const val LIBRARY_PREFS = "goyda_library"
         private const val LIBRARY_KEY = "saved_tracks_v1"
         private const val SCAN_CACHE_KEY = "scan_cache_v1"

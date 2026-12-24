@@ -2635,6 +2635,7 @@ class MainActivity : AppCompatActivity() {
         contentDescription = text.toString().replace("\n", " ")
     }
 
+    // Visual identity refresh 0.8.6: shared lavender-aware surfaces and controls.
     // Фирменные поверхности Goyda без смены выбранной палитры.
     private fun goydaPanel(color: Int = COLOR_TOOLBAR, radius: Int = 24): android.graphics.drawable.GradientDrawable =
         android.graphics.drawable.GradientDrawable().apply {

@@ -991,6 +991,12 @@ class MainActivity : AppCompatActivity() {
         contentHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(COLOR_WHITE)
+            setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    if (child != null && currentScreen != SCREEN_PLAYER) applyUnifiedTabStyle(child)
+                }
+                override fun onChildViewRemoved(parent: View?, child: View?) {}
+            })
         }
         applyContentBackground()
         appRoot.addView(contentHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -2857,6 +2863,57 @@ class MainActivity : AppCompatActivity() {
             cornerRadius = dp(radius).toFloat()
             setStroke(dp(1), COLOR_DIVIDER)
         }
+
+    /**
+     * Applies the shared Goyda visual language to every non-player tab:
+     * consistent page gutters, transparent scroll surfaces and matching accent
+     * treatment for interactive controls. The player keeps its own composition.
+     */
+    private fun applyUnifiedTabStyle(root: View) {
+        if (currentScreen == SCREEN_PLAYER) return
+
+        fun styleTree(view: View) {
+            when (view) {
+                is Button -> styleGoydaButton(view)
+                is Switch -> {
+                    val accent = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                    view.thumbTintList = accent
+                    view.trackTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE_PALE)
+                    view.setTextColor(COLOR_DARK)
+                    view.textSize = 14f
+                }
+                is SeekBar -> {
+                    val accent = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                    view.progressTintList = accent
+                    view.thumbTintList = accent
+                }
+                is ScrollView -> {
+                    view.setBackgroundColor(Color.TRANSPARENT)
+                    view.isFillViewport = true
+                }
+                is ViewGroup -> {
+                    for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
+                }
+            }
+        }
+
+        when (root) {
+            is ScrollView -> {
+                root.setBackgroundColor(Color.TRANSPARENT)
+                root.isFillViewport = true
+                val page = root.getChildAt(0)
+                if (page is LinearLayout && page.orientation == LinearLayout.VERTICAL) {
+                    page.setPadding(dp(20), dp(18), dp(20), dp(28))
+                }
+            }
+            is LinearLayout -> {
+                if (root.orientation == LinearLayout.VERTICAL) {
+                    root.setPadding(dp(20), dp(18), dp(20), dp(28))
+                }
+            }
+        }
+        styleTree(root)
+    }
 
     private fun styleGoydaButton(button: Button, filled: Boolean = false): Button = button.apply {
         isAllCaps = false

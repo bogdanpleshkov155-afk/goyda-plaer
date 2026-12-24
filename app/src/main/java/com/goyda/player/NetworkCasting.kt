@@ -79,7 +79,14 @@ internal object LocalMediaHttpServer {
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
             val requestLine = readLine(input) ?: return
-            val method = requestLine.substringBefore(' ').uppercase()
+            val requestParts = requestLine.split(' ', limit = 3)
+            val method = requestParts.firstOrNull().orEmpty().uppercase()
+            val requestPath = requestParts.getOrNull(1).orEmpty().substringBefore('?')
+            if (requestPath != "/current") {
+                output.write("HTTP/1.1 404 Not Found\\r\\nConnection: close\\r\\n\\r\\n".toByteArray())
+                output.flush()
+                return
+            }
             val headers = linkedMapOf<String, String>()
             while (true) {
                 val line = readLine(input) ?: break
@@ -142,7 +149,12 @@ internal object LocalMediaHttpServer {
                 if (method == "HEAD") return
                 FileInputStream(asset.fileDescriptor).use { stream ->
                     val channel = stream.channel
-                    channel.position(asset.startOffset + start)
+                    // Content providers may expose a pipe with unknown length.
+                    // Such descriptors are readable but not seekable; only seek
+                    // when the provider supplied a real length or a non-zero range.
+                    if (total >= 0L || asset.startOffset > 0L || start > 0L) {
+                        channel.position(asset.startOffset + start)
+                    }
                     val buffer = ByteArray(64 * 1024)
                     var remaining = length
                     while (remaining != 0L) {

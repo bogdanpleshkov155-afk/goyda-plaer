@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.10 — Final Polish
+name: Goyda Player 0.8.10 — Full Upgrade
 
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.5-goydification ]
+    branches: [ release-0.8.10-full-upgrade ]
     paths:
       - '**'
 
@@ -39,7 +39,7 @@ jobs:
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
           grep -q 'versionName = "0.8.10"' app/build.gradle.kts
-          grep -q 'versionCode = 105' app/build.gradle.kts
+          grep -q 'versionCode = 106' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
       - name: Build debug APK

@@ -882,6 +882,15 @@ class MainActivity : AppCompatActivity() {
         })
         super.onCreate(savedInstanceState)
         try {
+            // One-time recovery from the accidentally introduced orange identity.
+            // Respect any later palette choice, but make this correction only once.
+            if (!themePrefs.getBoolean("goyda_lavender_identity_migration_v1", false)) {
+                themePrefs.edit()
+                    .putString("palette", "Лавандовая")
+                    .remove("custom_accent_hex")
+                    .putBoolean("goyda_lavender_identity_migration_v1", true)
+                    .apply()
+            }
             val audioPrefs = getSharedPreferences("playback_audio", MODE_PRIVATE)
             speed = audioPrefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 3.0f)
             pitch = audioPrefs.getFloat("playback_pitch", 1.0f).coerceIn(0.5f, 2.0f)
@@ -1043,18 +1052,40 @@ class MainActivity : AppCompatActivity() {
         }
         drawerHeaderContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM
-            setPadding(dp(24), dp(30), dp(20), dp(20))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(18), dp(18), dp(16))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 intArrayOf(COLOR_ORANGE_PALE, COLOR_TOOLBAR)
-            ).apply { cornerRadius = dp(26).toFloat() }
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), COLOR_ORANGE)
+            }
         }
-        drawerHeaderContainer.addView(label("♫", 30f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
-        drawerHeaderContainer.addView(label("Goyda Player", 23f, COLOR_ORANGE_DARK).apply { typeface = Typeface.create("sans-serif", Typeface.BOLD); setPadding(0, dp(5), 0, 0) })
-        drawerHeaderContainer.addView(label("Твоя музыка. Твои правила.", 13f, COLOR_MUTED).apply { setPadding(0, dp(3), 0, 0) })
-        drawerHeaderContainer.addView(label("ГОЙДА • PLAYER MODE", 10f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(8), 0, 0); letterSpacing = 0.16f })
-        drawer.addView(drawerHeaderContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(168)))
+        val identityMark = TextView(this).apply {
+            text = "♫"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(COLOR_ON_ACCENT)
+            background = roundedBackground(COLOR_ORANGE, 16)
+        }
+        drawerHeaderContainer.addView(identityMark, LinearLayout.LayoutParams(dp(46), dp(46)))
+        drawerHeaderContainer.addView(label("Goyda Player", 22f, COLOR_ORANGE_DARK).apply {
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.02f
+            setPadding(0, dp(8), 0, 0)
+        })
+        drawerHeaderContainer.addView(label("Твоя музыка. Твои правила.", 13f, COLOR_MUTED).apply { setPadding(0, dp(2), 0, 0) })
+        val signature = label("СВОЙ РИТМ  •  СВОЯ ГОЙДА", 10f, COLOR_ORANGE_DARK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(10), 0, 0)
+            letterSpacing = 0.13f
+        }
+        drawerHeaderContainer.addView(signature)
+        drawer.addView(drawerHeaderContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)).apply {
+            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(8); bottomMargin = dp(4)
+        })
 
         val menuScroll = ScrollView(this)
         val menuItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1125,11 +1156,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            row.addView(label(pair.first, 22f, COLOR_DARK).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(40), dp(56)))
+            row.addView(label(pair.first, 21f, COLOR_ORANGE_DARK).apply {
+                gravity = Gravity.CENTER
+                background = roundedBackground(COLOR_TOOLBAR, 14)
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             row.addView(label(pair.second, 14f, COLOR_DARK).apply {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(dp(12), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, dp(56), 1f))
+            }, LinearLayout.LayoutParams(0, dp(52), 1f))
             if (index < 22 && !homeOption("drawer_item_$index", true)) row.visibility = View.GONE
             drawerItemViews.add(row)
             menuItems.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -1201,12 +1235,17 @@ class MainActivity : AppCompatActivity() {
     private fun updateDrawerSelection() {
         drawerItemViews.forEachIndexed { index, row ->
             val selected = index == activeDrawerIndex
-            row.background = if (selected) goydaPanel(COLOR_ORANGE_PALE, 24) else roundedBackground(Color.TRANSPARENT, 24)
-            row.elevation = if (selected) dp(1).toFloat() else 0f
-            row.setPadding(dp(16), 0, dp(12), 0)
+            row.background = if (selected) goydaPanel(COLOR_ORANGE_PALE, 18) else roundedBackground(Color.TRANSPARENT, 18)
+            row.elevation = if (selected) dp(2).toFloat() else 0f
+            row.setPadding(dp(12), 0, dp(10), 0)
             for (childIndex in 0 until row.childCount) {
                 val child = row.getChildAt(childIndex) as? TextView ?: continue
-                child.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
+                if (childIndex == 0) {
+                    child.background = roundedBackground(if (selected) COLOR_ORANGE else COLOR_TOOLBAR, 14)
+                    child.setTextColor(if (selected) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
+                } else {
+                    child.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
+                }
                 child.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
         }
@@ -2654,7 +2693,7 @@ class MainActivity : AppCompatActivity() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         backgroundTintList = null
-        background = goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 18)
+        background = goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
         setTextColor(if (filled) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
         elevation = dp(1).toFloat()
         stateListAnimator = null

@@ -1,5 +1,5 @@
 {
-  "sequence": 18,
+  "sequence": 19,
   "categories": [
     {
       "id": "developers",
@@ -49,6 +49,12 @@
           "name": "Владимир Владимирович Путин",
           "description": "Президенте",
           "note": "",
+          "links": []
+        },
+        {
+          "name": "Иван Охлобыстин",
+          "description": "Гойда старший",
+          "note": "ГООООООЙДА",
           "links": []
         }
       ],

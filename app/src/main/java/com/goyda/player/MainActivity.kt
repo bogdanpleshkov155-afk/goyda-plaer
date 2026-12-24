@@ -2505,7 +2505,6 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
             setImageResource(android.R.drawable.ic_media_play)
             setPadding(dp(72), dp(72), dp(72), dp(72))
-            setOnLongClickListener { showGoydaEasterEgg("cover_long_press"); true }
         }
         val coverFrame = FrameLayout(this).apply {
             addView(coverImage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -2514,18 +2513,43 @@ class MainActivity : AppCompatActivity() {
             elevation = dp(7).toFloat()
             var downX = 0f
             var downY = 0f
+            var longPressTriggered = false
+            val longPressHandler = Handler(Looper.getMainLooper())
+            val longPressAction = Runnable {
+                longPressTriggered = true
+                showGoydaEasterEgg("cover_long_press")
+            }
             setOnTouchListener { _, event ->
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; true }
-                    MotionEvent.ACTION_UP -> {
-                        if (!homeOption("gestures", true)) return@setOnTouchListener false
-                        val dx = event.x - downX
-                        val dy = event.y - downY
-                        if (kotlin.math.abs(dx) > dp(48) && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-                            performCoverGesture(if (dx < 0) "gesture_left" else "gesture_right")
-                        } else if (kotlin.math.abs(dy) > dp(48) && kotlin.math.abs(dy) > kotlin.math.abs(dx)) {
-                            performCoverGesture(if (dy < 0) "gesture_up" else "gesture_down")
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                        longPressTriggered = false
+                        longPressHandler.removeCallbacks(longPressAction)
+                        longPressHandler.postDelayed(longPressAction, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (kotlin.math.abs(event.x - downX) > dp(12) || kotlin.math.abs(event.y - downY) > dp(12)) {
+                            longPressHandler.removeCallbacks(longPressAction)
                         }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        longPressHandler.removeCallbacks(longPressAction)
+                        if (!longPressTriggered && homeOption("gestures", true)) {
+                            val dx = event.x - downX
+                            val dy = event.y - downY
+                            if (kotlin.math.abs(dx) > dp(48) && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                                performCoverGesture(if (dx < 0) "gesture_left" else "gesture_right")
+                            } else if (kotlin.math.abs(dy) > dp(48) && kotlin.math.abs(dy) > kotlin.math.abs(dx)) {
+                                performCoverGesture(if (dy < 0) "gesture_up" else "gesture_down")
+                            }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        longPressHandler.removeCallbacks(longPressAction)
                         true
                     }
                     else -> true

@@ -22,10 +22,12 @@ internal object ArtworkRepository {
         val key = hash("${normalize(artist)}|${normalize(album)}")
         val cached = File(File(context.cacheDir, "online_artwork"), "$key.jpg")
         // Populate the same cache used by the player artwork preview.
-        find(context, artist, album) ?: return null
+        // find() decodes a Bitmap; this byte-only caller must release it immediately.
+        val decoded = find(context, artist, album) ?: return null
         return try {
             if (cached.isFile && cached.length() in 1..MAX_IMAGE_BYTES.toLong()) cached.readBytes() else null
         } catch (_: Exception) { null }
+        finally { if (!decoded.isRecycled) decoded.recycle() }
     }
 
     fun find(context: Context, artist: String, album: String): Bitmap? {

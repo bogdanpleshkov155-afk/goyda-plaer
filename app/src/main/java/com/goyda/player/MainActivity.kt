@@ -967,6 +967,7 @@ class MainActivity : AppCompatActivity() {
         toolbarTitle = label("Goyda Player", 22f, COLOR_DARK).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             letterSpacing = -0.025f
+            setOnLongClickListener { showGoydaEasterEgg("toolbar_long_press"); true }
         }
         toolbarContainer.addView(toolbarTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val searchTop = label("⌕", 25f, COLOR_DARK).apply {
@@ -1018,6 +1019,19 @@ class MainActivity : AppCompatActivity() {
     // Названия приложения, технических функций и стандартных разделов остаются привычными.
     private fun goydaText(value: String): String = when (value) {
         "Главная" -> "Штаб-квартира"
+        "Без альбома" -> "Без обложки и без стыда"
+        "Без жанра" -> "Вне жанровых рамок"
+        "Без имени папки" -> "Потерянная папка"
+        "Избранное" -> "Золотой фонд"
+        "Плейлисты исполнителей и мои" -> "Мои музыкальные сборки"
+        "Создать плейлист" -> "Собрать свою гойду"
+        "Проверка ещё не запускалась." -> "Антиклон ещё не выходил на охоту."
+        "Поиск одинаковых файлов" -> "Операция «Антиклон»"
+        "Персонализация" -> "Настройка вайба"
+        "Звук и переходы" -> "Звуковая лаборатория"
+        "Настройка главного экрана" -> "Собери свою главную"
+        "Общая статистика" -> "Летопись твоего разгона"
+        "Очистить историю" -> "Стереть следы прослушивания"
         "Исполнители" -> "Легенды сцены"
         "Альбомы" -> "Коллекции вайба"
         "Треки" -> "Вся гойда"
@@ -1054,14 +1068,16 @@ class MainActivity : AppCompatActivity() {
         "Умная очередь похожих песен" -> "Следующая гойда"
         "Музыкальный календарь" -> "Календарь разгона"
         "Музыкальный паспорт" -> "Паспорт меломана"
+        "История появится после начала воспроизведения песен." -> "Здесь пока тихо. Запусти пару треков — начнётся летопись."
+        "Пока нет доступных треков. Добавь музыку в библиотеку и возвращайся за сюрпризом." -> "Колода пуста. Сначала завези музыку — судьбе нужен материал."
         else -> value
     }
 
-    private fun showGoydaEasterEgg() {
+    private fun showGoydaEasterEgg(secretId: String = "logo_seven_taps") {
         val prefs = getSharedPreferences("goyda_secrets", MODE_PRIVATE)
-        val discovered = prefs.getBoolean("first_secret_found", false)
-        prefs.edit().putBoolean("first_secret_found", true)
-            .putInt("secrets_found", prefs.getInt("secrets_found", 0) + if (discovered) 0 else 1).apply()
+        val found = prefs.getStringSet("found_ids", emptySet()).orEmpty().toMutableSet()
+        val isNew = found.add(secretId)
+        if (isNew) prefs.edit().putStringSet("found_ids", found).putBoolean("first_secret_found", true).apply()
         val lines = listOf(
             "Ты нашёл тайный вход. Теперь музыка знает, кто здесь главный.",
             "Семь нажатий. Один избранный. Гойда была рядом всё это время.",
@@ -1069,10 +1085,26 @@ class MainActivity : AppCompatActivity() {
             "Секрет открыт. Уровень гойды повышен. Обратно дороги нет."
         )
         AlertDialog.Builder(this)
-            .setTitle("💀 СЕКРЕТ РАСКРЫТ")
-            .setMessage(lines.random() + "\n\nНайдено секретов: " + prefs.getInt("secrets_found", 1))
+            .setTitle(if (isNew) "💀 НОВАЯ ПАСХАЛКА!" else "💀 СЕКРЕТ УЖЕ ТВОЙ")
+            .setMessage((if (isNew) lines.random() else "Ты уже находил этот секрет. Но перепроверить никогда не лишнее.") + "\n\nОткрыто секретов: " + found.size)
             .setPositiveButton("ГОЙДА!", null)
             .show()
+    }
+
+    private fun unlockGoydaAchievement(id: String, title: String, description: String) {
+        val prefs = getSharedPreferences("goyda_achievements", MODE_PRIVATE)
+        val unlocked = prefs.getStringSet("unlocked", emptySet()).orEmpty().toMutableSet()
+        if (!unlocked.add(id)) return
+        prefs.edit().putStringSet("unlocked", unlocked).apply()
+        Toast.makeText(this, "🏆 $title\n$description", Toast.LENGTH_LONG).show()
+    }
+
+    private fun recordGoydaPlay() {
+        val prefs = getSharedPreferences("goyda_achievements", MODE_PRIVATE)
+        val count = prefs.getInt("tracks_started", 0) + 1
+        prefs.edit().putInt("tracks_started", count).apply()
+        if (count == 1) unlockGoydaAchievement("first_track", "Первый разгон", "Первая гойда отправилась в эфир.")
+        if (count >= 100) unlockGoydaAchievement("hundred_tracks", "Сто из ста", "Ты запустил уже 100 треков. Легенда библиотеки.")
     }
 
     private fun label(textValue: String, size: Float, color: Int): TextView = TextView(this).apply {
@@ -1214,7 +1246,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 background = roundedBackground(COLOR_TOOLBAR, 14)
             }, LinearLayout.LayoutParams(dp(40), dp(40)))
-            row.addView(label(pair.second, 14f, COLOR_DARK).apply {
+            row.addView(label(goydaText(pair.second), 14f, COLOR_DARK).apply {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(dp(12), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -2385,6 +2417,7 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
             setImageResource(android.R.drawable.ic_media_play)
             setPadding(dp(72), dp(72), dp(72), dp(72))
+            setOnLongClickListener { showGoydaEasterEgg("cover_long_press"); true }
         }
         val coverFrame = FrameLayout(this).apply {
             addView(coverImage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -3149,7 +3182,9 @@ class MainActivity : AppCompatActivity() {
             player.play()
             showPlayerScreen()
             updateNowPlaying()
-            if (::status.isInitialized) status.text = "Загружаю: ${selectedTrack.title}"
+            recordGoydaPlay()
+            val quip = listOf("Погнали, легенда.", "Соседи ещё не готовы.", "Громкость — по обстоятельствам, вайб — на максимум.", "Музыкальный совет директоров одобрил выбор.").random()
+            if (::status.isInitialized) status.text = "$quip Сейчас играет: ${selectedTrack.title}"
         } catch (e: Exception) {
             if (::status.isInitialized) status.text = "Не удалось запустить «${selectedTrack.title}»: ${e.localizedMessage ?: e.javaClass.simpleName}"
         }
@@ -3229,7 +3264,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showGroupScreen(title: String, values: List<String>, onChoose: (String) -> Unit) {
         currentScreen = SCREEN_GROUPS
-        toolbarTitle.text = title
+        toolbarTitle.text = goydaText(title)
         contentHost.removeAllViews()
         val scroll = ScrollView(this)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4513,7 +4548,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleFavorite(track: Track) {
         val key = track.uri.toString()
-        if (!favoriteUris.add(key)) favoriteUris.remove(key)
+        val wasAdded = favoriteUris.add(key)
+        if (!wasAdded) favoriteUris.remove(key)
+        else if (favoriteUris.size == 1) unlockGoydaAchievement("first_favorite", "В золотом фонде", "Ты сохранил первую любимую гойду.")
         saveFavorites()
         if (currentScreen == SCREEN_PLAYLIST && displayedTracksOverride != null && toolbarTitle.text == "Избранное") showFavorites()
         else if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
@@ -4674,7 +4711,9 @@ class MainActivity : AppCompatActivity() {
                     val elapsedLabel = formatElapsed(scanElapsedSeconds)
                     val stageLabel = "MediaStore ${formatElapsed(queryMillis / 1000L)} · подготовка ${formatElapsed(prepareMillis / 1000L)} · дубликаты ${formatElapsed(dedupMillis / 1000L)} · запись ${formatElapsed(saveMillis / 1000L)}"
                     val base = "Найдено песен: ${tracks.size}"
-                    if (::status.isInitialized) status.text = if (candidates.isEmpty()) "Музыка не найдена. Нажми кнопку, когда добавишь песни. · $elapsedLabel" else "$base · Гражданская Оборона: $civilDefenseCount · ${if (removed > 0) "скрыто копий: $removed · " else ""}кэш: $reusedCount · время: $elapsedLabel · $stageLabel"
+                    if (tracks.size >= 500) unlockGoydaAchievement("library_500", "Библиотечный магнат", "В твоей коллекции уже 500 треков.")
+                    val scanQuip = listOf("Операция завершена. Пыль с пластинок сдута.", "Музыкальная разведка докладывает: всё найдено.", "Сканер выжил. Библиотека тоже.", "Гойда пересчитана, можно слушать.").random()
+                    if (::status.isInitialized) status.text = if (candidates.isEmpty()) "Музыка не найдена. Нажми кнопку, когда добавишь песни. · $elapsedLabel" else "$base · Гражданская Оборона: $civilDefenseCount · ${if (removed > 0) "скрыто копий: $removed · " else ""}кэш: $reusedCount · время: $elapsedLabel · $stageLabel · $scanQuip"
                     if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
                     prepareQueue()
                 }

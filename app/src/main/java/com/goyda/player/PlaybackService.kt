@@ -581,7 +581,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 } else if (secondary != null && crossfadeStarted) {
                     secondary.pause(); secondary.clearMediaItems(); secondary.volume = 0f
-                    active.volume = replayGainMultiplier
+                    active.volume = replayGainMultiplier.coerceIn(0f, 1f)
                     crossfadeStarted = false
                     crossfadePlaybackStarted = false
                     crossfadeTargetIndex = C.INDEX_UNSET

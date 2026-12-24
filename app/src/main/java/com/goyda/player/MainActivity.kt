@@ -1011,6 +1011,7 @@ class MainActivity : AppCompatActivity() {
         "Перемешать" -> "Гойда-микс"
         "Звуковые эффекты" -> "Звуковая лаборатория"
         "Внешний вид" -> "Стиль Goyda"
+        "Стиль гойды" -> "Стиль Goyda"
         "Трансляция на устройства" -> "Goyda на устройствах"
         "История прослушиваний" -> "Летопись прослушиваний"
         "Музыкальный календарь" -> "Календарь прослушиваний"
@@ -1131,7 +1132,9 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, dp(56), 1f))
             if (index < 22 && !homeOption("drawer_item_$index", true)) row.visibility = View.GONE
             drawerItemViews.add(row)
-            menuItems.addView(row, matchWidth())
+            menuItems.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(2)
+            })
         }
         updateDrawerSelection()
         menuItems.addView(View(this).apply { setBackgroundColor(COLOR_DIVIDER) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) })
@@ -2242,11 +2245,12 @@ class MainActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = roundedBackground(COLOR_TOOLBAR, 20)
+            background = goydaPanel(COLOR_TOOLBAR, 22)
+            elevation = dp(1).toFloat()
             setOnClickListener { action() }
         }
         card.addView(label(title, 16f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD })
-        card.addView(label(value, 14f, COLOR_ORANGE).apply { setPadding(0, dp(5), 0, dp(3)) })
+        card.addView(label(value, 14f, COLOR_ORANGE_DARK).apply { setPadding(0, dp(5), 0, dp(3)); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
         card.addView(label(subtitle, 12f, COLOR_MUTED))
         return card
     }
@@ -2530,7 +2534,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { scanMusic() }
         }
         body.addView(scanButton, matchWidth())
-        val bottomNav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6)); setBackgroundColor(COLOR_TOOLBAR); elevation = dp(1).toFloat() }
+        val bottomNav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6)); background = goydaPanel(COLOR_TOOLBAR, 24); elevation = dp(1).toFloat() }
         addBottomNavigation(bottomNav, "playlist")
         contentHost.addView(bottomNav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68)))
         renderTrackList()
@@ -2649,6 +2653,7 @@ class MainActivity : AppCompatActivity() {
         minHeight = dp(48)
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        backgroundTintList = null
         background = goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 18)
         setTextColor(if (filled) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
         elevation = dp(1).toFloat()
@@ -4790,7 +4795,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(13), dp(10), dp(13))
-                background = roundedBackground(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
+                background = goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
                 setOnClickListener {
                     if (activeCustomPlaylistName != null || activeAutoPlaylistName != null) {
                         playPlaylistTrack(track)

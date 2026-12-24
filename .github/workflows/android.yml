@@ -52,7 +52,7 @@ jobs:
           cp -v app/build/outputs/apk/debug/*.apk dist/
           zip -qr dist/GoydaPlayer_0.8.5.23_GOYDIFICATION.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.5.22_GOYDIFICATION.zip
+          test -s dist/GoydaPlayer_0.8.5.23_GOYDIFICATION.zip
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:

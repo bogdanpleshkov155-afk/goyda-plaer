@@ -3539,7 +3539,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setPadding(0, dp(5), 0, dp(4))
         })
-        intro.addView(label("Выбери одну закрытую карточку. Только после выбора узнаешь, какой трек тебе выпал.", 14f, COLOR_MUTED))
+        intro.addView(label("Выбери одну карточку вслепую. После этого сможешь открыть остальные и посмотреть, что ещё могло выпасть.", 14f, COLOR_MUTED))
         body.addView(intro, matchWidth())
 
         if (pool.isEmpty()) {
@@ -3563,31 +3563,51 @@ class MainActivity : AppCompatActivity() {
             isEnabled = false
         }
         var chosen: Track? = null
+        var chosenIndex: Int? = null
+        val revealed = MutableList(choices.size) { false }
         val cards = mutableListOf<Button>()
+
+        fun refreshCards() {
+            cards.forEachIndexed { cardIndex, card ->
+                val track = choices[cardIndex]
+                val isChosen = chosenIndex == cardIndex
+                val isRevealed = revealed[cardIndex]
+                card.isEnabled = true
+                card.text = when {
+                    isChosen -> "★\\nВЫБРАНО\\n${track.title}\\n${track.artist}"
+                    isRevealed -> "♫\\n${track.title}\\n${track.artist}"
+                    chosenIndex != null -> "✦\\nОТКРЫТЬ КАРТОЧКУ"
+                    else -> "✦\\nКАРТОЧКА ${cardIndex + 1}"
+                }
+                card.background = when {
+                    isChosen -> goydaPanel(COLOR_ORANGE, 18)
+                    isRevealed -> goydaPanel(COLOR_TOOLBAR, 18)
+                    else -> goydaPanel(COLOR_WHITE, 18)
+                }
+                card.setTextColor(if (isChosen) COLOR_ON_ACCENT else COLOR_DARK)
+            }
+        }
+
         choices.chunked(2).forEachIndexed { rowIndex, rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowItems.forEachIndexed { columnIndex, track ->
                 val index = rowIndex * 2 + columnIndex
                 val card = styleGoydaButton(Button(this)).apply {
-                    text = "✦\nКАРТОЧКА ${index + 1}"
+                    text = "✦\\nКАРТОЧКА ${index + 1}"
                     gravity = Gravity.CENTER
                     minHeight = dp(116)
                     setPadding(dp(6), dp(10), dp(6), dp(10))
                     textSize = 14f
                     setOnClickListener {
-                        if (chosen != null) return@setOnClickListener
-                        chosen = track
-                        cards.forEachIndexed { cardIndex, other ->
-                            other.isEnabled = false
-                            if (cardIndex == index) {
-                                other.text = "♫\n${track.title}\n${track.artist}"
-                                other.background = goydaPanel(COLOR_ORANGE, 18)
-                                other.setTextColor(COLOR_ON_ACCENT)
-                            } else {
-                                other.text = "✦\nНЕ ВЫПАЛА"
-                            }
+                        if (chosenIndex == null) {
+                            chosenIndex = index
+                            chosen = track
+                            revealed[index] = true
+                            play.isEnabled = true
+                        } else {
+                            revealed[index] = true
                         }
-                        play.isEnabled = true
+                        refreshCards()
                     }
                 }
                 cards.add(card)
@@ -3599,6 +3619,7 @@ class MainActivity : AppCompatActivity() {
             grid.addView(row, matchWidth())
         }
         body.addView(grid, matchWidth())
+        refreshCards()
         play.setOnClickListener {
             val track = chosen ?: return@setOnClickListener
             playTrackList(pool, track)

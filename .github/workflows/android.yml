@@ -59,7 +59,7 @@ jobs:
           name: Goyda-Player-0.8.5.23-GOYDIFICATION
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.5.22_GOYDIFICATION.zip
+            dist/GoydaPlayer_0.8.5.23_GOYDIFICATION.zip
           if-no-files-found: error
 # Rebuild after restoring the original app identity and palette.
 

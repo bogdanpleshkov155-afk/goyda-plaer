@@ -3574,10 +3574,10 @@ class MainActivity : AppCompatActivity() {
                 val isRevealed = revealed[cardIndex]
                 card.isEnabled = true
                 card.text = when {
-                    isChosen -> "★\\nВЫБРАНО\\n${track.title}\\n${track.artist}"
-                    isRevealed -> "♫\\n${track.title}\\n${track.artist}"
-                    chosenIndex != null -> "✦\\nОТКРЫТЬ КАРТОЧКУ"
-                    else -> "✦\\nКАРТОЧКА ${cardIndex + 1}"
+                    isChosen -> "★\nВЫБРАНО\n${track.title}\n${track.artist}"
+                    isRevealed -> "♫\n${track.title}\n${track.artist}"
+                    chosenIndex != null -> "✦\nОТКРЫТЬ КАРТОЧКУ"
+                    else -> "✦\nКАРТОЧКА ${cardIndex + 1}"
                 }
                 card.background = when {
                     isChosen -> goydaPanel(COLOR_ORANGE, 18)
@@ -3593,7 +3593,7 @@ class MainActivity : AppCompatActivity() {
             rowItems.forEachIndexed { columnIndex, track ->
                 val index = rowIndex * 2 + columnIndex
                 val card = styleGoydaButton(Button(this)).apply {
-                    text = "✦\\nКАРТОЧКА ${index + 1}"
+                    text = "✦\nКАРТОЧКА ${index + 1}"
                     gravity = Gravity.CENTER
                     minHeight = dp(116)
                     setPadding(dp(6), dp(10), dp(6), dp(10))

@@ -204,7 +204,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var repeatButton: TextView
     private lateinit var shuffleButton: TextView
     private lateinit var scanButton: Button
-    private lateinit var list: LinearLayout
+    private lateinit var list: ListView
+    private var trackListAdapter: BaseAdapter? = null
+    private var visibleTrackItems: List<Track> = emptyList()
+    private var currentTrackPlaybackSource: List<Track> = emptyList()
+    private var emptyTrackListMessage: String = ""
+    private data class TrackRowHolder(
+        val root: LinearLayout,
+        val number: TextView,
+        val title: TextView,
+        val artist: TextView,
+        val favorite: TextView,
+        val bookmark: TextView,
+        val playing: TextView,
+        val menu: TextView
+    )
     private lateinit var waveformView: WaveformView
     private var audioVisualizerView: AudioVisualizerView? = null
     private var audioVisualizer: Visualizer? = null
@@ -2754,13 +2768,110 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        list = ListView(this).apply {
+            divider = null
+            dividerHeight = 0
+            cacheColorHint = Color.TRANSPARENT
+            setBackgroundColor(Color.TRANSPARENT)
+            clipToPadding = false
             setPadding(0, dp(8), 0, dp(12))
+            isVerticalScrollBarEnabled = true
         }
-        scroll.addView(list)
-        body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        trackListAdapter = object : BaseAdapter() {
+            override fun getCount(): Int = if (visibleTrackItems.isEmpty()) 1 else visibleTrackItems.size
+            override fun getItem(position: Int): Track? = visibleTrackItems.getOrNull(position)
+            override fun getItemId(position: Int): Long = getItem(position)?.uri?.toString()?.hashCode()?.toLong() ?: Long.MIN_VALUE
+
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val track = getItem(position)
+                if (track == null) {
+                    val empty = if (convertView is TextView) convertView else label("", 14f, COLOR_MUTED)
+                    empty.text = emptyTrackListMessage
+                    empty.setPadding(dp(18), dp(20), dp(18), dp(20))
+                    empty.setOnClickListener(null)
+                    return empty
+                }
+
+                val holder = (convertView?.tag as? TrackRowHolder) ?: run {
+                    val row = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(14), dp(13), dp(10), dp(13))
+                    }
+                    val number = label("", 13f, COLOR_MUTED).apply { gravity = Gravity.CENTER }
+                    row.addView(number, LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT))
+
+                    val textBlock = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                    val titleLine = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    val title = label("", 16f, COLOR_DARK).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    titleLine.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    val favorite = label("♥", 13f, COLOR_ORANGE_DARK).apply {
+                        gravity = Gravity.CENTER
+                        contentDescription = "В избранном"
+                        setPadding(dp(4), 0, dp(2), 0)
+                    }
+                    val bookmark = label("▣", 13f, COLOR_ORANGE).apply {
+                        gravity = Gravity.CENTER
+                        contentDescription = "Есть музыкальные закладки"
+                        setPadding(dp(3), 0, dp(2), 0)
+                    }
+                    val playing = label("▶", 11f, COLOR_ORANGE_DARK).apply {
+                        gravity = Gravity.CENTER
+                        contentDescription = "Сейчас воспроизводится"
+                        setPadding(dp(3), 0, dp(2), 0)
+                    }
+                    titleLine.addView(favorite)
+                    titleLine.addView(bookmark)
+                    titleLine.addView(playing)
+                    textBlock.addView(titleLine, matchWidth())
+                    val artist = label("", 13f, COLOR_MUTED).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    textBlock.addView(artist, matchWidth())
+                    row.addView(textBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    val menu = label("⋮", 23f, COLOR_DARK).apply { gravity = Gravity.CENTER }
+                    row.addView(menu, LinearLayout.LayoutParams(dp(34), dp(42)))
+                    val created = TrackRowHolder(row, number, title, artist, favorite, bookmark, playing, menu)
+                    row.tag = created
+                    created
+                }
+
+                val trackKey = track.uri.toString()
+                val selected = controller?.currentMediaItem?.localConfiguration?.uri == track.uri &&
+                    (controller?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L) == track.cueStartMs
+                holder.root.background = goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
+                holder.number.text = "${position + 1}."
+                holder.number.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_MUTED)
+                holder.title.text = track.title
+                holder.title.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
+                holder.artist.text = "${track.artist}${if (track.album.isNotBlank()) "  ·  ${track.album}" else ""}"
+                holder.favorite.visibility = if (favoriteUris.contains(trackKey)) View.VISIBLE else View.GONE
+                holder.bookmark.visibility = if (bookmarkPositions.containsKey(trackKey) || bookmarkMarks[trackKey]?.isNotEmpty() == true) View.VISIBLE else View.GONE
+                holder.playing.visibility = if (selected) View.VISIBLE else View.GONE
+
+                holder.root.setOnClickListener {
+                    if (activeCustomPlaylistName != null || activeAutoPlaylistName != null) {
+                        playPlaylistTrack(track)
+                    } else if (showingBookmarks && (bookmarkMarks[trackKey]?.size ?: 0) > 1) {
+                        showTrackBookmarks(track)
+                    } else {
+                        playTrackList(currentTrackPlaybackSource, track)
+                        if (showingBookmarks) controller?.seekTo(bookmarkPositions[trackKey] ?: 0L)
+                    }
+                }
+                holder.menu.setOnClickListener { showTrackOptions(track) }
+                return holder.root
+            }
+        }
+        list.adapter = trackListAdapter
+        body.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         scanButton = styleGoydaButton(Button(this), true).apply {
             text = goydaText("Сканировать новые песни")
             setOnClickListener { scanMusic() }
@@ -5123,7 +5234,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderTrackList() {
         if (!::list.isInitialized || currentScreen != SCREEN_PLAYLIST) return
-        list.removeAllViews()
         val query = searchField.text?.toString()?.trim()?.lowercase(Locale.getDefault()).orEmpty()
         val sourceTracks = when {
             activeCustomPlaylistName != null -> {
@@ -5139,7 +5249,8 @@ class MainActivity : AppCompatActivity() {
             }
             else -> displayedTracksOverride ?: tracks
         }
-        val visibleTracks = sortedTracks(sourceTracks.filter { track ->
+        currentTrackPlaybackSource = sourceTracks
+        visibleTrackItems = sortedTracks(sourceTracks.filter { track ->
             val notBlocked = !blacklistedUris.contains(track.uri.toString())
             val queryMatch = query.isEmpty() || track.title.lowercase(Locale.getDefault()).contains(query) || track.artist.lowercase(Locale.getDefault()).contains(query)
             val groupMatch = when {
@@ -5149,77 +5260,13 @@ class MainActivity : AppCompatActivity() {
             }
             notBlocked && queryMatch && groupMatch
         })
-        if (visibleTracks.isEmpty()) {
-            list.addView(label(if (query.isEmpty()) "Пока здесь тихо — добавь музыку в этот сборник." else "По этому запросу гойда не найдена.", 14f, COLOR_MUTED).apply {
-                setPadding(dp(18), dp(20), dp(18), dp(20))
-            })
-            return
+        emptyTrackListMessage = if (query.isEmpty()) {
+            "Пока здесь тихо — добавь музыку в этот сборник."
+        } else {
+            "По этому запросу гойда не найдена."
         }
-        visibleTracks.forEachIndexed { index, track ->
-            val selected = controller?.currentMediaItem?.localConfiguration?.uri == track.uri &&
-                (controller?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L) == track.cueStartMs
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(13), dp(10), dp(13))
-                background = goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
-                setOnClickListener {
-                    if (activeCustomPlaylistName != null || activeAutoPlaylistName != null) {
-                        playPlaylistTrack(track)
-                    } else {
-                        if (showingBookmarks && (bookmarkMarks[track.uri.toString()]?.size ?: 0) > 1) {
-                            showTrackBookmarks(track)
-                        } else {
-                            playTrackList(sourceTracks, track)
-                            if (showingBookmarks) {
-                                controller?.seekTo(bookmarkPositions[track.uri.toString()] ?: 0L)
-                            }
-                        }
-                    }
-                }
-            }
-            val number = label("${index + 1}.", 13f, if (selected) COLOR_ORANGE_DARK else COLOR_MUTED).apply { gravity = Gravity.CENTER }
-            row.addView(number, LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT))
-            val textBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val titleLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            titleLine.addView(label(track.title, 16f, if (selected) COLOR_ORANGE_DARK else COLOR_DARK).apply {
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val trackKey = track.uri.toString()
-            if (favoriteUris.contains(trackKey)) {
-                titleLine.addView(label("♥", 13f, COLOR_ORANGE_DARK).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = "В избранном"
-                    setPadding(dp(4), 0, dp(2), 0)
-                })
-            }
-            if (bookmarkPositions.containsKey(trackKey) || bookmarkMarks[trackKey]?.isNotEmpty() == true) {
-                titleLine.addView(label("▣", 13f, COLOR_ORANGE).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = "Есть музыкальные закладки"
-                    setPadding(dp(3), 0, dp(2), 0)
-                })
-            }
-            if (selected) {
-                titleLine.addView(label("▶", 11f, COLOR_ORANGE_DARK).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = "Сейчас воспроизводится"
-                    setPadding(dp(3), 0, dp(2), 0)
-                })
-            }
-            textBlock.addView(titleLine, matchWidth())
-            textBlock.addView(label("${track.artist}${if (track.album.isNotBlank()) "  ·  ${track.album}" else ""}", 13f, COLOR_MUTED).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            row.addView(textBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(label("⋮", 23f, COLOR_DARK).apply {
-                gravity = Gravity.CENTER
-                setOnClickListener { showTrackOptions(track) }
-            }, LinearLayout.LayoutParams(dp(34), dp(42)))
-            list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(12); rightMargin = dp(12); bottomMargin = dp(7)
-            })
-        }
-        if (query.isNotEmpty() && ::status.isInitialized) status.text = "Найдено ${visibleTracks.size} совпадений"
+        trackListAdapter?.notifyDataSetChanged()
+        if (query.isNotEmpty() && ::status.isInitialized) status.text = "Найдено ${visibleTrackItems.size} совпадений"
     }
 
     /** Android 11+ требует явного разрешения на запись в файл, которым приложение не владеет. */

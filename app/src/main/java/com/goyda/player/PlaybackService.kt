@@ -668,6 +668,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        coverExecutor.shutdownNow()
         abandonAudioFocus()
         librarySession?.run {
             player.release()

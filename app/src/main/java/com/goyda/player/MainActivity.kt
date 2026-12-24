@@ -1807,7 +1807,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(COLOR_DARK)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("crossfade_enabled", checked).apply()
-                status.text = if (checked) "Плавный переход включён. Перезапусти текущий трек для применения." else "Плавный переход выключен."
+                status.text = if (checked) "Плавный переход включён и применится автоматически у конца текущего трека." else "Плавный переход выключен."
             }
         }
         body.addView(crossfade, matchWidth())

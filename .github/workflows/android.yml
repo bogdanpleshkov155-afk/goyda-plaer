@@ -39,7 +39,7 @@ jobs:
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
           grep -q 'versionName = "0.8.6"' app/build.gradle.kts
-          grep -q 'versionCode = 92' app/build.gradle.kts
+          grep -q 'versionCode = 93' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
       - name: Build debug APK

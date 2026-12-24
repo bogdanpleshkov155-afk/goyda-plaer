@@ -4,6 +4,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
@@ -36,6 +40,61 @@ class CreditsActivity : Activity() {
     private val draftPrefs by lazy { getSharedPreferences("credits_author_draft", MODE_PRIVATE) }
     private var hasRestoredDraft = false
 
+    private val appearance by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
+    private val darkMode: Boolean get() = when (appearance.getString("theme_mode", "system")) {
+        "dark" -> true
+        "light" -> false
+        else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+    private val paletteAccent: Int get() {
+        val raw = appearance.getString("custom_accent_hex", null)
+        val custom = try { raw?.let { Color.parseColor(it) } } catch (_: Exception) { null }
+        val palette = when (appearance.getString("palette", "Лавандовая")) {
+            "Синяя" -> 0xFF315DA8.toInt()
+            "Бирюзовая" -> 0xFF006A68.toInt()
+            "Зелёная" -> 0xFF386A20.toInt()
+            "Изумрудная" -> 0xFF006C4C.toInt()
+            "Красная" -> 0xFFB3261E.toInt()
+            "Розовая" -> 0xFF9A4078.toInt()
+            "Монохромная" -> 0xFF555555.toInt()
+            "Оранжевая" -> 0xFF9A4600.toInt()
+            else -> 0xFF6750A4.toInt()
+        }
+        val base = custom ?: palette
+        return if (!darkMode) base else blend(base, Color.WHITE, .28f)
+    }
+    private val accentContainer: Int get() = if (darkMode) blend(paletteAccent, Color.BLACK, .48f) else blend(paletteAccent, Color.WHITE, .78f)
+    private val pageSurface: Int get() = if (darkMode) 0xFF141218.toInt() else 0xFFFFFBFE.toInt()
+    private val cardSurface: Int get() = if (darkMode) 0xFF211F26.toInt() else 0xFFF3EDF7.toInt()
+    private val primaryText: Int get() = if (darkMode) 0xFFE6E1E5.toInt() else 0xFF1D1B20.toInt()
+    private val secondaryText: Int get() = if (darkMode) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt()
+
+    private fun blend(color: Int, target: Int, amount: Float): Int {
+        fun channel(shift: Int) = (((color shr shift) and 255) * (1f - amount) + ((target shr shift) and 255) * amount).toInt().coerceIn(0, 255)
+        return Color.rgb(channel(16), channel(8), channel(0))
+    }
+
+    private fun panel(color: Int, radius: Int = 20): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+    private fun styleButton(button: Button, filled: Boolean = false) {
+        button.isAllCaps = false
+        button.textSize = 14f
+        button.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        button.minHeight = dp(48)
+        button.backgroundTintList = null
+        button.background = panel(if (filled) paletteAccent else accentContainer, 16)
+        button.setTextColor(if (filled) (if (darkMode) 0xFF21005D.toInt() else Color.WHITE) else paletteAccent)
+        button.elevation = dp(1).toFloat()
+        button.stateListAnimator = null
+    }
+
+    private fun stylePage() {
+        root.setPadding(dp(20), dp(18), dp(20), dp(28))
+        root.setBackgroundColor(pageSurface)
+        content.setPadding(0, dp(8), 0, 0)
+    }
+
     companion object {
         private const val DRAFT_KEY = "document_json"
         private const val REQUEST_IMPORT_JSON = 8201
@@ -45,9 +104,12 @@ class CreditsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
-        root.addView(TextView(this).apply { text = "Благодарности"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD })
-        note = TextView(this).apply { textSize = 12f; setPadding(0, dp(6), 0, dp(10)) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(TextView(this).apply {
+            text = "Благодарности"; textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(primaryText); setPadding(0, 0, 0, dp(4))
+        })
+        note = TextView(this).apply { textSize = 12f; setTextColor(secondaryText); setPadding(0, dp(6), 0, dp(12)) }
         root.addView(note)
         copyDiagnosticButton = Button(this).apply {
             text = "Копировать ошибку загрузки"
@@ -59,13 +121,22 @@ class CreditsActivity : Activity() {
                 android.widget.Toast.makeText(this@CreditsActivity, "Диагностика скопирована", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        styleButton(copyDiagnosticButton)
         root.addView(copyDiagnosticButton)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        actions.addView(Button(this).apply { text = "Режим автора / управление списком"; setOnClickListener { authorLogin() } })
+        actions.addView(Button(this).apply {
+            text = "Режим автора / управление списком"
+            setOnClickListener { authorLogin() }
+        }.also { styleButton(it, true) })
         root.addView(actions)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(content)
-        setContentView(ScrollView(this).apply { addView(root) })
+        stylePage()
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(pageSurface)
+            isFillViewport = true
+            addView(root)
+        })
         loadList()
     }
 
@@ -202,51 +273,66 @@ class CreditsActivity : Activity() {
 
     private fun render() {
         content.removeAllViews()
+        content.setBackgroundColor(Color.TRANSPARENT)
         val categories = sortedCategories()
         for (category in categories) {
             if (category.optBoolean("hidden", false) && !isAuthor) continue
-            val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(10), dp(8))
+                background = panel(accentContainer, 18)
+            }
             header.addView(TextView(this).apply {
                 text = category.optString("title") + if (category.optBoolean("hidden")) " (скрыта)" else ""
-                textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(18), 0, dp(6))
+                textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(paletteAccent); setPadding(0, dp(4), 0, dp(4))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (isAuthor) header.addView(Button(this).apply { text = "⋮"; setOnClickListener { categoryMenu(category) } })
+            if (isAuthor) header.addView(Button(this).apply { text = "⋮"; setOnClickListener { categoryMenu(category) } }.also { styleButton(it) })
             content.addView(header)
             val people = category.optJSONArray("people") ?: JSONArray()
             for (i in 0 until people.length()) addPerson(people.getJSONObject(i), category, i)
-            if (isAuthor) content.addView(Button(this).apply { text = "+ Добавить участника"; setOnClickListener { editPerson(category, null, -1) } })
+            if (isAuthor) content.addView(Button(this).apply { text = "+ Добавить участника"; setOnClickListener { editPerson(category, null, -1) } }.also { styleButton(it) })
         }
         if (isAuthor) {
-            content.addView(Button(this).apply { text = "+ Создать категорию"; setOnClickListener { editCategory(null) } })
-            content.addView(Button(this).apply { text = "Импортировать JSON"; setOnClickListener { chooseImport() } })
-            content.addView(Button(this).apply { text = "Экспортировать JSON"; setOnClickListener { chooseExport() } })
-            content.addView(Button(this).apply { text = if (isPublishing) "Публикуем…" else "Опубликовать изменения"; isEnabled = !isPublishing; setOnClickListener { publish() } })
-            content.addView(Button(this).apply { text = "Выйти из режима автора"; setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = "Режим автора выключен." } })
+            content.addView(Button(this).apply { text = "+ Создать категорию"; setOnClickListener { editCategory(null) } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = "Импортировать JSON"; setOnClickListener { chooseImport() } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = "Экспортировать JSON"; setOnClickListener { chooseExport() } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = if (isPublishing) "Публикуем…" else "Опубликовать изменения"; isEnabled = !isPublishing; setOnClickListener { publish() } }.also { styleButton(it, true) })
+            content.addView(Button(this).apply { text = "Выйти из режима автора"; setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = "Режим автора выключен." } }.also { styleButton(it) })
         }
     }
 
     private fun addPerson(person: JSONObject, category: JSONObject, index: Int) {
-        val block = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, dp(8)) }
-        block.addView(TextView(this).apply { text = person.optString("name"); textSize = 15f })
+        val block = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = panel(cardSurface, 18)
+            elevation = dp(1).toFloat()
+        }
+        val personName = TextView(this).apply {
+            text = person.optString("name"); textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(primaryText)
+        }
+        block.addView(personName)
         val description = person.optString("description")
-        if (description.isNotBlank()) block.addView(TextView(this).apply { text = description; textSize = 13f })
+        if (description.isNotBlank()) block.addView(TextView(this).apply { text = description; textSize = 13f; setTextColor(secondaryText); setPadding(0, dp(5), 0, 0) })
         val noteText = person.optString("note")
-        if (noteText.isNotBlank()) block.addView(TextView(this).apply { text = noteText; textSize = 12f })
+        if (noteText.isNotBlank()) block.addView(TextView(this).apply { text = noteText; textSize = 12f; setTextColor(secondaryText); setPadding(0, dp(4), 0, 0) })
         val links = person.optJSONArray("links") ?: JSONArray()
         for (i in 0 until links.length()) {
             val link = links.optJSONObject(i) ?: continue
             val url = link.optString("url")
             if (!url.startsWith("https://")) continue
             block.addView(TextView(this).apply {
-                text = link.optString("label", url); textSize = 13f; setTextColor(0xFF6A1B9A.toInt())
+                text = link.optString("label", url); textSize = 13f; setTextColor(paletteAccent); setPadding(0, dp(6), 0, 0)
                 setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) { } }
             })
         }
         if (isAuthor) {
-            block.addView(Button(this).apply { text = "Изменить участника"; setOnClickListener { editPerson(category, person, index) } })
-            block.addView(Button(this).apply { text = "Порядок участника"; setOnClickListener { personMenu(category, index) } })
+            block.addView(Button(this).apply { text = "Изменить участника"; setOnClickListener { editPerson(category, person, index) } }.also { styleButton(it) })
+            block.addView(Button(this).apply { text = "Порядок участника"; setOnClickListener { personMenu(category, index) } }.also { styleButton(it) })
         }
-        content.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); bottomMargin = dp(4) })
     }
 
     private fun authorLogin() {

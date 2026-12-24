@@ -26,8 +26,11 @@ internal object ArtworkRepository {
         val decoded = find(context, artist, album) ?: return null
         return try {
             if (cached.isFile && cached.length() in 1..MAX_IMAGE_BYTES.toLong()) cached.readBytes() else null
-        } catch (_: Exception) { null }
-        finally { if (!decoded.isRecycled) decoded.recycle() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            if (!decoded.isRecycled) decoded.recycle()
+        }
     }
 
     fun find(context: Context, artist: String, album: String): Bitmap? {

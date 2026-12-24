@@ -2520,19 +2520,13 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(list)
         body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        showMoreButton = Button(this).apply {
+        showMoreButton = styleGoydaButton(Button(this), false).apply {
             text = goydaText("Показать ещё")
-            isAllCaps = false
-            backgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
-            setTextColor(COLOR_ON_ACCENT)
             setOnClickListener { displayedTrackCount += PAGE_SIZE; renderTrackList() }
         }
         body.addView(showMoreButton, matchWidth())
-        scanButton = Button(this).apply {
+        scanButton = styleGoydaButton(Button(this), true).apply {
             text = goydaText("Сканировать новые песни")
-            isAllCaps = false
-            backgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
-            setTextColor(COLOR_ON_ACCENT)
             setOnClickListener { scanMusic() }
         }
         body.addView(scanButton, matchWidth())
@@ -3712,9 +3706,8 @@ class MainActivity : AppCompatActivity() {
         })
         body.addView(seedLabel, matchWidth())
         body.addView(hintLabel, matchWidth())
-        body.addView(Button(this).apply {
+        body.addView(styleGoydaButton(Button(this), false).apply {
             text = "Выбрать отправную песню"
-            isAllCaps = false
             setOnClickListener {
                 if (tracks.isEmpty()) {
                     hintLabel.text = "Сначала просканируй музыкальную библиотеку."
@@ -3728,9 +3721,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }, matchWidth())
-        body.addView(Button(this).apply {
+        body.addView(styleGoydaButton(Button(this), true).apply {
             text = "Добавить в очередь"
-            isAllCaps = false
             setOnClickListener {
                 val player = controller
                 val items = suggestions
@@ -5809,11 +5801,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addDialogButton(parent: LinearLayout, textValue: String, action: () -> Unit) {
-        val button = Button(this).apply {
+        val button = styleGoydaButton(Button(this), true).apply {
             text = textValue
-            isAllCaps = false
-            backgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
-            setTextColor(COLOR_ON_ACCENT)
             setOnClickListener { action() }
         }
         parent.addView(button, matchWidth())

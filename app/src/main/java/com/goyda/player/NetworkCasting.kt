@@ -140,7 +140,8 @@ internal object LocalMediaHttpServer {
                 val status = if (partial) "206 Partial Content" else "200 OK"
                 val response = buildString {
                     append("HTTP/1.1 $status\r\n")
-                    append("Content-Type: $mime\r\nAccept-Ranges: bytes\r\nConnection: close\r\n")
+                    append("Content-Type: $mime\r\nConnection: close\r\n")
+                    if (total > 0L) append("Accept-Ranges: bytes\r\n")
                     if (length >= 0) append("Content-Length: $length\r\n")
                     if (partial) append("Content-Range: bytes $start-$end/$total\r\n")
                     append("\r\n")

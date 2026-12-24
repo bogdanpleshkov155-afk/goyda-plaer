@@ -52,14 +52,14 @@ jobs:
           cp -v app/build/outputs/apk/debug/*.apk dist/
           zip -qr dist/GoydaPlayer_0.8.8.1_FINAL_POLISH.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.7_FULL_UPGRADE.zip
+          test -s dist/GoydaPlayer_0.8.8.1_FINAL_POLISH.zip
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
           name: Goyda-Player-0.8.8.1-FULL-LIST
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.7_FULL_UPGRADE.zip
+            dist/GoydaPlayer_0.8.8.1_FINAL_POLISH.zip
           if-no-files-found: error
 # Rebuild after restoring the original app identity and palette.
 

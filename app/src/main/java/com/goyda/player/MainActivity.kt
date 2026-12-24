@@ -1078,7 +1078,11 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("goyda_secrets", MODE_PRIVATE)
         val found = prefs.getStringSet("found_ids", emptySet()).orEmpty().toMutableSet()
         val isNew = found.add(secretId)
-        if (isNew) prefs.edit().putStringSet("found_ids", found).putBoolean("first_secret_found", true).apply()
+        if (isNew) {
+            prefs.edit().putStringSet("found_ids", found).putBoolean("first_secret_found", true).apply()
+            unlockGoydaAchievement("first_secret", "Охотник за секретами", "Ты нашёл свою первую пасхалку.")
+            if (found.size >= 3) unlockGoydaAchievement("secret_hunter", "Тайный агент", "Найдены все три спрятанные пасхалки.")
+        }
         val lines = listOf(
             "Ты нашёл тайный вход. Теперь музыка знает, кто здесь главный.",
             "Семь нажатий. Один избранный. Гойда была рядом всё это время.",
@@ -1105,7 +1109,91 @@ class MainActivity : AppCompatActivity() {
         val count = prefs.getInt("tracks_started", 0) + 1
         prefs.edit().putInt("tracks_started", count).apply()
         if (count == 1) unlockGoydaAchievement("first_track", "Первый разгон", "Первая гойда отправилась в эфир.")
+        if (count >= 10) unlockGoydaAchievement("ten_tracks", "Разогрев окончен", "Уже десять запусков. Это только начало.")
         if (count >= 100) unlockGoydaAchievement("hundred_tracks", "Сто из ста", "Ты запустил уже 100 треков. Легенда библиотеки.")
+        if (count >= 1000) unlockGoydaAchievement("thousand_tracks", "Музыкальный ветеран", "Ты запустил тысячу треков. Почёт и уважение.")
+    }
+
+    private fun showHallOfFame() {
+        setActiveDrawerItem(22)
+        currentScreen = SCREEN_GROUPS
+        toolbarTitle.text = "Зал славы"
+        contentHost.removeAllViews()
+        val achievementPrefs = getSharedPreferences("goyda_achievements", MODE_PRIVATE)
+        val unlocked = achievementPrefs.getStringSet("unlocked", emptySet()).orEmpty()
+        val playCount = achievementPrefs.getInt("tracks_started", 0)
+        val foundSecrets = getSharedPreferences("goyda_secrets", MODE_PRIVATE)
+            .getStringSet("found_ids", emptySet()).orEmpty()
+        val achievements = listOf(
+            Triple("first_track", "Первый разгон", "Запусти свой первый трек."),
+            Triple("ten_tracks", "Разогрев окончен", "Запусти 10 треков."),
+            Triple("hundred_tracks", "Сто из ста", "Запусти 100 треков."),
+            Triple("thousand_tracks", "Музыкальный ветеран", "Запусти 1000 треков."),
+            Triple("first_favorite", "В золотом фонде", "Добавь первую песню в избранное."),
+            Triple("library_500", "Библиотечный магнат", "Собери библиотеку из 500 треков."),
+            Triple("first_secret", "Охотник за секретами", "Найди первую пасхалку."),
+            Triple("secret_hunter", "Тайный агент", "Найди все три пасхалки.")
+        )
+        val secrets = listOf(
+            Triple("logo_seven_taps", "Семь нажатий", "Семь раз нажми на знак ♫ в шапке бокового меню."),
+            Triple("toolbar_long_press", "Долгое знакомство", "Удерживай надпись Goyda Player в верхней панели."),
+            Triple("cover_long_press", "Секрет обложки", "Попробуй удержать обложку текущего трека.")
+        )
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(28))
+        }
+        body.addView(label("ТВОИ ДОСТИЖЕНИЯ", 12f, COLOR_ORANGE).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(8))
+        })
+        body.addView(label("Открыто: ${unlocked.size} из ${achievements.size}", 23f, COLOR_DARK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        body.addView(label("Запусков треков: $playCount", 13f, COLOR_MUTED).apply {
+            setPadding(0, dp(4), 0, dp(16))
+        })
+        achievements.forEach { (id, title, description) ->
+            val isUnlocked = unlocked.contains(id)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = goydaPanel(if (isUnlocked) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
+                alpha = if (isUnlocked) 1f else 0.72f
+            }
+            card.addView(label((if (isUnlocked) "🏆  " else "🔒  ") + title, 16f, COLOR_DARK).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            card.addView(label(description, 12f, COLOR_MUTED).apply { setPadding(0, dp(4), 0, 0) })
+            body.addView(card, matchWidth())
+            body.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) }, LinearLayout.LayoutParams(1, dp(8)))
+        }
+        body.addView(label("ТАЙНИК ПАСХАЛОК", 12f, COLOR_ORANGE).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(18), 0, dp(8))
+        })
+        body.addView(label("Найдено секретов: ${foundSecrets.size} из ${secrets.size}", 18f, COLOR_DARK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(10))
+        })
+        secrets.forEach { (id, title, hint) ->
+            val found = foundSecrets.contains(id)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = roundedBackground(COLOR_TOOLBAR, 16)
+            }
+            card.addView(label((if (found) "✦  " else "？  ") + if (found) title else "Секрет не найден", 15f, COLOR_DARK).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            card.addView(label(if (found) "Открыто. Можно искать дальше." else hint, 12f, COLOR_MUTED).apply {
+                setPadding(0, dp(4), 0, 0)
+            })
+            body.addView(card, matchWidth())
+            body.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) }, LinearLayout.LayoutParams(1, dp(8)))
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        contentHost.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun label(textValue: String, size: Float, color: Int): TextView = TextView(this).apply {
@@ -1199,7 +1287,9 @@ class MainActivity : AppCompatActivity() {
             "♫" to "Настройки воспроизведения",
             "▦" to "Настройка главного экрана",
             "⇄" to "Аудиоконвертер",
-            "⌁" to "Трансляция на устройства"
+            "⌁" to "Трансляция на устройства",
+            "🏆" to "Зал славы",
+            "☷" to "Настройки меню"
         )
         entries.forEachIndexed { index, pair ->
             val row = LinearLayout(this).apply {
@@ -1239,7 +1329,8 @@ class MainActivity : AppCompatActivity() {
                         19 -> showHomeScreenSettings()
                         20 -> showAudioConverter()
                         21 -> showCastingScreen()
-                        22 -> showDrawerMenuSettings()
+                        22 -> showHallOfFame()
+                        23 -> showDrawerMenuSettings()
                     }
                 }
             }
@@ -1251,7 +1342,7 @@ class MainActivity : AppCompatActivity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(dp(12), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, dp(52), 1f))
-            if (index < 22 && !homeOption("drawer_item_$index", true)) row.visibility = View.GONE
+            if (index < 24 && !homeOption("drawer_item_$index", true)) row.visibility = View.GONE
             drawerItemViews.add(row)
             menuItems.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(2)

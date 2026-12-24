@@ -520,6 +520,9 @@ class PlaybackService : MediaLibraryService() {
             override fun run() {
                 val active = transitionPlayer ?: return
                 val secondary = crossfadePlayer
+                // Не опрашиваем плеер 25 раз в секунду весь день: частый тик нужен
+                // только рядом с кроссфейдом. В остальное время достаточно 1 раза/с.
+                var nextDelayMs = 1000L
                 val currentPrefs = getSharedPreferences("playback_audio", MODE_PRIVATE)
                 transitionMs = if (currentPrefs.getBoolean("crossfade_enabled", false)) currentPrefs.getInt("crossfade_seconds", 4).coerceIn(1, 12) * 1000L else 0L
                 if (handoffPending && secondary != null) {
@@ -548,6 +551,8 @@ class PlaybackService : MediaLibraryService() {
                 if (transitionMs > 0L && active.isPlaying && active.duration > 0L && active.playbackState == Player.STATE_READY) {
                     val nextIndex = active.nextMediaItemIndex
                     val remaining = active.duration - active.currentPosition
+                    if (crossfadeStarted || remaining <= transitionMs + 3000L) nextDelayMs = 40L
+                    else nextDelayMs = 500L
                     // Prepare the next item a little early, but keep it paused so the
                     // opening seconds are not consumed before the audible fade begins.
                     if (!crossfadeStarted && nextIndex != C.INDEX_UNSET && remaining in 1..(transitionMs + 3000L) && secondary != null) {
@@ -586,7 +591,7 @@ class PlaybackService : MediaLibraryService() {
                     crossfadePlaybackStarted = false
                     crossfadeTargetIndex = C.INDEX_UNSET
                 }
-                handler.postDelayed(this, 40L)
+                handler.postDelayed(this, nextDelayMs)
             }
         }
         handler.post(transitionTick)

@@ -3391,22 +3391,32 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(24))
         }
-        body.addView(label("Новые способы выбирать музыку из твоей библиотеки.", 14f, COLOR_MUTED).apply {
+        body.addView(label("МУЗЫКАЛЬНЫЕ РЕЖИМЫ  •  ВЫБИРАЙ ПО-СВОЕМУ", 12f, COLOR_ORANGE_DARK).apply { typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f })
+        body.addView(label("Новые способы находить музыку в своей библиотеке.", 14f, COLOR_MUTED).apply {
             setPadding(0, 0, 0, dp(16))
         })
         fun tool(title: String, description: String, action: () -> Unit) {
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(14), dp(16), dp(14))
-                background = roundedBackground(COLOR_TOOLBAR, 18)
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = goydaPanel(COLOR_TOOLBAR, 20)
+                elevation = dp(1).toFloat()
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { action() }
             }
-            card.addView(label(title, 17f, COLOR_DARK).apply {
+            card.addView(label("✦", 22f, COLOR_ORANGE_DARK).apply {
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(dp(42), dp(48)))
+            val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textColumn.addView(label(title, 16f, COLOR_DARK).apply {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             })
-            card.addView(label(description, 13f, COLOR_MUTED).apply { setPadding(0, dp(5), 0, 0) })
+            textColumn.addView(label(description, 13f, COLOR_MUTED).apply { setPadding(0, dp(4), 0, 0) })
+            card.addView(textColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            card.addView(label("›", 25f, COLOR_ORANGE_DARK).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(24), dp(48)))
             val lp = matchWidth() as LinearLayout.LayoutParams
             lp.bottomMargin = dp(10)
             body.addView(card, lp)
@@ -3502,66 +3512,107 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBlindChoiceCards() {
         val pool = tracks.filterNot { blacklistedUris.contains(it.uri.toString()) }
+        setActiveDrawerItem(17)
+        currentScreen = SCREEN_GROUPS
+        toolbarTitle.text = "Слепой выбор"
+        contentHost.removeAllViews()
+
+        val scroll = ScrollView(this).apply { setBackgroundColor(COLOR_WHITE) }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(28))
+        }
+        scroll.addView(body)
+        contentHost.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = goydaPanel(COLOR_TOOLBAR, 22)
+            elevation = dp(2).toFloat()
+        }
+        intro.addView(label("✦  ГОЙДА РЕШАЕТ", 12f, COLOR_ORANGE_DARK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.12f
+        })
+        intro.addView(label("Слепой выбор", 24f, COLOR_DARK).apply {
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(0, dp(5), 0, dp(4))
+        })
+        intro.addView(label("Выбери одну закрытую карточку. Только после выбора узнаешь, какой трек тебе выпал.", 14f, COLOR_MUTED))
+        body.addView(intro, matchWidth())
+
         if (pool.isEmpty()) {
-            status.text = "Нет доступных песен для слепого выбора."
+            body.addView(label("Пока нет доступных треков. Добавь музыку в библиотеку и возвращайся за сюрпризом.", 14f, COLOR_MUTED).apply {
+                setPadding(dp(4), dp(20), dp(4), dp(12))
+            })
+            body.addView(styleGoydaButton(Button(this), true).apply {
+                text = "Вернуться к музыке"
+                setOnClickListener { showPlayerScreen() }
+            }, matchWidth().apply { topMargin = dp(12) })
             return
         }
+
         val choices = pool.shuffled().take(6)
-        val root = LinearLayout(this).apply {
+        val grid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(8))
+            setPadding(0, dp(16), 0, dp(4))
         }
-        root.addView(label("Выбери закрытую карточку. До нажатия название и исполнитель скрыты.", 14f, COLOR_MUTED).apply {
-            setPadding(0, 0, 0, dp(14))
-        })
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val play = Button(this).apply {
-            text = "Воспроизвести выбранный трек"
-            isAllCaps = false
+        val play = styleGoydaButton(Button(this), true).apply {
+            text = "▶  Включить выбранную гойду"
             isEnabled = false
         }
         var chosen: Track? = null
+        val cards = mutableListOf<Button>()
         choices.chunked(2).forEachIndexed { rowIndex, rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowItems.forEachIndexed { columnIndex, track ->
                 val index = rowIndex * 2 + columnIndex
-                val card = Button(this).apply {
+                val card = styleGoydaButton(Button(this)).apply {
                     text = "✦\nКАРТОЧКА ${index + 1}"
-                    isAllCaps = false
-                    minHeight = dp(92)
+                    gravity = Gravity.CENTER
+                    minHeight = dp(116)
+                    setPadding(dp(6), dp(10), dp(6), dp(10))
+                    textSize = 14f
                     setOnClickListener {
                         if (chosen != null) return@setOnClickListener
                         chosen = track
-                        text = "♫\n${track.title}\n${track.artist}"
-                        isEnabled = false
-                        for (childIndex in 0 until row.childCount) {
-                            (row.getChildAt(childIndex) as? Button)?.isEnabled = false
-                        }
-                        for (gridIndex in 0 until grid.childCount) {
-                            val otherRow = grid.getChildAt(gridIndex) as? LinearLayout ?: continue
-                            for (otherIndex in 0 until otherRow.childCount) {
-                                (otherRow.getChildAt(otherIndex) as? Button)?.isEnabled = false
+                        cards.forEachIndexed { cardIndex, other ->
+                            other.isEnabled = false
+                            if (cardIndex == index) {
+                                other.text = "♫\n${track.title}\n${track.artist}"
+                                other.background = goydaPanel(COLOR_ORANGE, 18)
+                                other.setTextColor(COLOR_ON_ACCENT)
+                            } else {
+                                other.text = "✦\nНЕ ВЫПАЛА"
                             }
                         }
                         play.isEnabled = true
                     }
                 }
-                row.addView(card, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                cards.add(card)
+                row.addView(card, LinearLayout.LayoutParams(0, dp(124), 1f).apply {
                     if (columnIndex == 0) rightMargin = dp(6) else leftMargin = dp(6)
                     bottomMargin = dp(8)
                 })
             }
             grid.addView(row, matchWidth())
         }
-        root.addView(grid, matchWidth())
+        body.addView(grid, matchWidth())
         play.setOnClickListener {
             val track = chosen ?: return@setOnClickListener
             playTrackList(pool, track)
             status.text = "Слепой выбор: ${track.title} — ${track.artist}."
         }
-        root.addView(play, matchWidth().apply { topMargin = dp(10) })
-        AlertDialog.Builder(this).setTitle("Слепой выбор")
-            .setView(root).setNegativeButton("Закрыть", null).show()
+        body.addView(play, matchWidth().apply { topMargin = dp(4) })
+
+        body.addView(styleGoydaButton(Button(this)).apply {
+            text = "↻  Вытянуть новые карточки"
+            setOnClickListener { showBlindChoiceCards() }
+        }, matchWidth().apply { topMargin = dp(8) })
+        body.addView(label("В колоде: ${pool.size} треков · исключённые из чёрного списка не участвуют.", 12f, COLOR_MUTED).apply {
+            setPadding(dp(4), dp(14), dp(4), 0)
+        }, matchWidth())
     }
 
     private fun showAppearanceProfiles() {

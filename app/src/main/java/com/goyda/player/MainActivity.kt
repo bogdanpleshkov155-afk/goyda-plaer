@@ -2891,6 +2891,17 @@ class MainActivity : AppCompatActivity() {
                     view.setBackgroundColor(Color.TRANSPARENT)
                     view.isFillViewport = true
                 }
+                is LinearLayout -> {
+                    if (view.isClickable && view.childCount > 0) {
+                        view.background = goydaPanel(COLOR_TOOLBAR, 20)
+                        view.elevation = dp(1).toFloat()
+                        (view.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+                            if (params.bottomMargin < dp(6)) params.bottomMargin = dp(8)
+                            view.layoutParams = params
+                        }
+                    }
+                    for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
+                }
                 is ViewGroup -> {
                     for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
                 }

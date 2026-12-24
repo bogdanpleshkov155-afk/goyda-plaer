@@ -139,6 +139,7 @@ class PlaybackService : MediaLibraryService() {
     private var replayGainMultiplier = 1f
     // Усиление ReplayGain сверх единицы идёт через аудиопроцессор основного плеера (Player.volume не умеет > 1).
     private val primaryGain = GainAudioProcessor()
+    private val secondaryGain = GainAudioProcessor()
     private var primaryBaseVolume = 1f
     private var secondaryReplayGainMultiplier = 1f
     // Передача звука от второго плеера к основному в конце кроссфейда.
@@ -438,7 +439,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         audioSessionId = player.audioSessionId
         transitionPlayer = player
-        crossfadePlayer = ExoPlayer.Builder(this)
+        crossfadePlayer = ExoPlayer.Builder(this, gainRenderersFactory(secondaryGain))
             .setAudioAttributes(audioAttributes, false)
             .build().apply {
                 volume = 0f
@@ -448,6 +449,7 @@ class PlaybackService : MediaLibraryService() {
                         val enabled = getSharedPreferences("playback_audio", MODE_PRIVATE)
                             .getBoolean("replaygain_enabled", false)
                         secondaryReplayGainMultiplier = if (enabled) readReplayGain(metadata) ?: 1f else 1f
+                        secondaryGain.gain = secondaryReplayGainMultiplier.coerceAtLeast(1f)
                     }
                 })
             }
@@ -554,6 +556,7 @@ class PlaybackService : MediaLibraryService() {
                         crossfadeStarted = true
                         crossfadePlaybackStarted = false
                         secondaryReplayGainMultiplier = 1f
+                        secondaryGain.gain = 1f
                         secondary.setMediaItem(nextItem)
                         // Скорость и высота тона должны совпадать, иначе во время перехода следующая песня звучит иначе.
                         secondary.playbackParameters = active.playbackParameters

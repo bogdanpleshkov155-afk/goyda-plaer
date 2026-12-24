@@ -1,4 +1,4 @@
-name: Goyda Player 0.8.6.6 — Goydification + credits fix
+name: Goyda Player 0.8.7 — Goydification + credits fix
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}-0.8.6.6
+  group: goyda-player-android-${{ github.ref }}-0.8.7
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate Goydified 0.8.6.6 project
+      - name: Validate Goydified 0.8.7 project
         shell: bash
         run: |
           set -euo pipefail
@@ -38,8 +38,8 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.6.6"' app/build.gradle.kts
-          grep -q 'versionCode = 99' app/build.gradle.kts
+          grep -q 'versionName = "0.8.7"' app/build.gradle.kts
+          grep -q 'versionCode = 100' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
       - name: Build debug APK
@@ -50,16 +50,16 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.6.6_GOYDIFICATION.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          zip -qr dist/GoydaPlayer_0.8.7_FULL_UPGRADE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/*.apk
-          test -s dist/GoydaPlayer_0.8.6.6_GOYDIFICATION.zip
+          test -s dist/GoydaPlayer_0.8.7_FULL_UPGRADE.zip
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.6.6-GOYDIFICATION
+          name: Goyda-Player-0.8.7-FULL-UPGRADE
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.6.6_GOYDIFICATION.zip
+            dist/GoydaPlayer_0.8.7_FULL_UPGRADE.zip
           if-no-files-found: error
 # Rebuild after restoring the original app identity and palette.
 

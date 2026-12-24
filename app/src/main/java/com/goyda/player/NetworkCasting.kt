@@ -83,7 +83,7 @@ internal object LocalMediaHttpServer {
             val method = requestParts.firstOrNull().orEmpty().uppercase()
             val requestPath = requestParts.getOrNull(1).orEmpty().substringBefore('?')
             if (requestPath != "/current") {
-                output.write("HTTP/1.1 404 Not Found\\r\\nConnection: close\\r\\n\\r\\n".toByteArray())
+                output.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n".toByteArray())
                 output.flush()
                 return
             }

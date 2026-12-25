@@ -345,12 +345,16 @@ class MainActivity : AppCompatActivity() {
         }
         return base.copy(light = custom, lightDark = blend(custom, Color.BLACK, .62f), lightContainer = blend(custom, Color.WHITE, .78f), dark = blend(custom, Color.WHITE, .28f), darkOn = blend(custom, Color.BLACK, .72f), darkContainer = blend(custom, Color.BLACK, .48f))
     }
-    private val COLOR_ORANGE: Int get() = if (isDarkTheme) activePalette.dark else activePalette.light
-    private val COLOR_ORANGE_DARK: Int get() = if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
-    private val COLOR_ORANGE_PALE: Int get() = if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
-    private val COLOR_ON_ACCENT: Int get() = if (isDarkTheme) activePalette.darkOn else 0xFFFFFFFF.toInt()
-    private val COLOR_ACCENT_SECONDARY: Int get() = if (isDarkTheme) activePalette.secondaryDark else activePalette.secondaryLight
-    private val COLOR_ACCENT_TERTIARY: Int get() = if (isDarkTheme) activePalette.tertiaryDark else activePalette.tertiaryLight
+    private val isMulticolorPalette: Boolean get() = paletteName == "Радужная" || paletteName == "Украинская" || paletteName == "Закат"
+    private fun paletteTone(index: Int): Int = activePalette.swatches[index.coerceIn(0, activePalette.swatches.lastIndex)]
+    private fun paletteGradient(colors: List<Int>, radius: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors.toIntArray()).apply { cornerRadius = dp(radius).toFloat() }
+    private val COLOR_ORANGE: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.dark else activePalette.light
+    private val COLOR_ORANGE_DARK: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
+    private val COLOR_ORANGE_PALE: Int get() = if (isMulticolorPalette) tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFFFFBFE.toInt(), if (isDarkTheme) 0.28f else 0.13f, paletteTone(1)) else if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
+    private val COLOR_ON_ACCENT: Int get() = if (isMulticolorPalette) Color.WHITE else if (isDarkTheme) activePalette.darkOn else 0xFFFFFFFF.toInt()
+    private val COLOR_ACCENT_SECONDARY: Int get() = if (isMulticolorPalette) paletteTone(1) else if (isDarkTheme) activePalette.secondaryDark else activePalette.secondaryLight
+    private val COLOR_ACCENT_TERTIARY: Int get() = if (isMulticolorPalette) paletteTone(2.coerceAtMost(activePalette.swatches.lastIndex)) else if (isDarkTheme) activePalette.tertiaryDark else activePalette.tertiaryLight
     private fun paletteSwatch(colors: List<Int>): android.graphics.drawable.Drawable =
         android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
@@ -1243,7 +1247,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(18), dp(18), dp(16))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_ACCENT_TERTIARY, COLOR_TOOLBAR)
+                (if (isMulticolorPalette) activePalette.swatches.toIntArray() else intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_ACCENT_TERTIARY, COLOR_TOOLBAR))
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), COLOR_ORANGE)
@@ -1407,7 +1411,7 @@ class MainActivity : AppCompatActivity() {
         if (::toolbarContainer.isInitialized) {
             toolbarContainer.setBackgroundColor(COLOR_WHITE)
             for (index in intArrayOf(0, 2, 3)) {
-                (toolbarContainer.getChildAt(index) as? TextView)?.background = roundedBackground(COLOR_TOOLBAR, 24)
+                (toolbarContainer.getChildAt(index) as? TextView)?.background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 24) else roundedBackground(COLOR_TOOLBAR, 24)
             }
             (toolbarContainer.getChildAt(1) as? TextView)?.setTextColor(COLOR_DARK)
         }
@@ -1416,7 +1420,7 @@ class MainActivity : AppCompatActivity() {
         if (::drawerHeaderContainer.isInitialized) {
             drawerHeaderContainer.background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR)
+                (if (isMulticolorPalette) activePalette.swatches.toIntArray() else intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR))
             ).apply { cornerRadius = dp(26).toFloat() }
             (drawerHeaderContainer.getChildAt(0) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)
             (drawerHeaderContainer.getChildAt(1) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)
@@ -1444,7 +1448,7 @@ class MainActivity : AppCompatActivity() {
             for (childIndex in 0 until row.childCount) {
                 val child = row.getChildAt(childIndex) as? TextView ?: continue
                 if (childIndex == 0) {
-                    child.background = roundedBackground(if (selected) COLOR_ORANGE else COLOR_TOOLBAR, 14)
+                    child.background = if (selected && isMulticolorPalette) paletteGradient(activePalette.swatches, 14) else roundedBackground(if (selected) COLOR_ORANGE else COLOR_TOOLBAR, 14)
                     child.setTextColor(if (selected) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
                 } else {
                     child.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
@@ -2221,7 +2225,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
+                background = if (selected && isMulticolorPalette) paletteGradient(activePalette.swatches, 18) else goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
                 setOnClickListener {
                     themePrefs.edit().putString("palette", name).remove("custom_accent_hex").apply()
                     refreshPaletteChrome()
@@ -3048,7 +3052,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 is LinearLayout -> {
                     if (view.isClickable && view.childCount > 0) {
-                        view.background = goydaPanel(COLOR_TOOLBAR, 20)
+                        view.background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 20) else goydaPanel(COLOR_TOOLBAR, 20)
                         view.elevation = dp(1).toFloat()
                         (view.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
                             if (params.bottomMargin < dp(6)) params.bottomMargin = dp(8)
@@ -3087,8 +3091,8 @@ class MainActivity : AppCompatActivity() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         backgroundTintList = null
-        background = goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
-        setTextColor(if (filled) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
+        background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 16) else goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
+        setTextColor(if (filled || isMulticolorPalette) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
         elevation = dp(1).toFloat()
         stateListAnimator = null
     }

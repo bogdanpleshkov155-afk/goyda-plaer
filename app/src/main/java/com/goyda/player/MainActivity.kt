@@ -1061,7 +1061,9 @@ class MainActivity : AppCompatActivity() {
 
     // Фирменные формулировки Goyda: только там, где они не мешают ясности интерфейса.
     // Названия приложения, технических функций и стандартных разделов остаются привычными.
-    private fun goydaText(value: String): String = when (value) {
+    private fun goydaText(value: String): String {
+        if ((themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda") != "goyda") return value
+        return when (value) {
         "Главная" -> "Штаб-квартира"
         "Без альбома" -> "Без обложки и без стыда"
         "Без жанра" -> "Вне жанровых рамок"
@@ -1115,6 +1117,7 @@ class MainActivity : AppCompatActivity() {
         "История появится после начала воспроизведения песен." -> "Здесь пока тихо. Запусти пару треков — начнётся летопись."
         "Пока нет доступных треков. Добавь музыку в библиотеку и возвращайся за сюрпризом." -> "Колода пуста. Сначала завези музыку — судьбе нужен материал."
         else -> value
+        }
     }
 
     private fun showGoydaEasterEgg(secretId: String = "logo_seven_taps") {
@@ -2210,6 +2213,23 @@ class MainActivity : AppCompatActivity() {
             }.setNegativeButton("Отмена", null).show()
         }
         body.addView(themeCard, matchWidth())
+        val wordingMode = themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda"
+        body.addView(settingsCard(
+            "Стиль названий интерфейса",
+            if (wordingMode == "goyda") "Гойда-режим" else "Обычные названия",
+            "Переключает фирменные мемные формулировки и стандартные названия разделов"
+        ) {
+            val labels = arrayOf("Гойда-режим", "Обычные названия")
+            val values = arrayOf("goyda", "standard")
+            val selected = values.indexOf(wordingMode).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("Стиль названий интерфейса")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    themePrefs.edit().putString("interface_wording_mode", values[which]).apply()
+                    dialog.dismiss()
+                    showAppearanceSettings()
+                    rebuildDrawer()
+                }.setNegativeButton("Отмена", null).show()
+        }, matchWidth().apply { topMargin = dp(10) })
         body.addView(settingsCard("Профили оформления", "Сохранение и переключение", "Сохраняй несколько вариантов темы, палитры и настроек главного экрана") {
             showAppearanceProfiles()
         }, matchWidth().apply { topMargin = dp(10) })
@@ -2240,7 +2260,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = if (selected && isMulticolorPalette) paletteGradient(activePalette.swatches, 18) else goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
+                background = goydaPanel(if (selected) COLOR_ORANGE_PALE else COLOR_TOOLBAR, 18)
                 setOnClickListener {
                     themePrefs.edit().putString("palette", name).remove("custom_accent_hex").apply()
                     refreshPaletteChrome()

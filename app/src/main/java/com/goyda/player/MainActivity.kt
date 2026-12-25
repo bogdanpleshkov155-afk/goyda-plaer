@@ -290,7 +290,7 @@ class MainActivity : AppCompatActivity() {
     private val artworkExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val uiHandler = Handler(Looper.getMainLooper())
     private var scanStartedAt = 0L
-    private var scanStatusBase = "Ищу гойду…"
+    private var scanStatusBase = if (isGoydaInterface) "Ищу гойду…" else "Поиск музыки…"
     private val scanTimerUpdater = object : Runnable {
         override fun run() {
             if (!scanInProgress || !::status.isInitialized) return
@@ -1104,6 +1104,12 @@ class MainActivity : AppCompatActivity() {
         "СЕЙЧАС ИГРАЕТ" -> "ГОЙДА В ЭФИРЕ"
         "Ничего не воспроизводится" -> "Пока тишина — выбирай музыку"
         "Умный микс" -> "Гойда-микс"
+        "Музыкальная рулетка" -> "Гойда судьбы (рулетка)"
+        "Поиск музыки…" -> "Ищу гойду…"
+        "Воспроизведение" -> "Гойда играет"
+        "Добавлено в избранное" -> "Гойда добавлена в избранное"
+        "Удалено из избранного" -> "Гойда убрана из избранного"
+        "По этому запросу ничего не найдено." -> "По этому запросу гойда не найдена."
         "Готов к разгону" -> "Готов к музыкальному разгону"
         "Музыкальная рулетка выбрала:" -> "Гойда-рулетка выбрала:"
         "Новые способы выбирать музыку из твоей библиотеки." -> "Новые способы находить музыку в твоей библиотеке."
@@ -3013,7 +3019,7 @@ class MainActivity : AppCompatActivity() {
             "▶|" -> "Следующий трек"
             "▶", "Ⅱ" -> "ПОГНАЛИ! Воспроизвести или поставить на паузу"
             "↻", "↻¹", "↻̸" -> "Режим повтора"
-            "⤨" -> "Гойда-микс"
+            "⤨" -> goydaText("Умный микс")
             else -> textValue
         }
     }
@@ -3132,9 +3138,9 @@ class MainActivity : AppCompatActivity() {
     private fun showPlaylistOptions() {
         val activeName = activeCustomPlaylistName
         val options = when {
-            activeAutoPlaylistName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Массовое редактирование тегов")
-            activeName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Добавить песни", "Переименовать подборку", "Удалить плейлист", "Массовое редактирование тегов")
-            else -> arrayOf("Гойда-микс", "Повтор плейлиста", "Сканировать новые песни", "Информация о песне", "Массовое редактирование тегов")
+            activeAutoPlaylistName != null -> arrayOf(goydaText("Умный микс"), "Повтор плейлиста", "Массовое редактирование тегов")
+            activeName != null -> arrayOf(goydaText("Умный микс"), "Повтор плейлиста", "Добавить песни", "Переименовать подборку", "Удалить плейлист", "Массовое редактирование тегов")
+            else -> arrayOf(goydaText("Умный микс"), "Повтор плейлиста", goydaText("Сканировать новые песни"), "Информация о песне", "Массовое редактирование тегов")
         }
         AlertDialog.Builder(this).setItems(options) { _, which ->
             when (which) {
@@ -3885,7 +3891,7 @@ class MainActivity : AppCompatActivity() {
             lp.bottomMargin = dp(10)
             body.addView(card, lp)
         }
-        tool("Гойда-микс", "Собирает подборку по избранному, истории и жанрам, чтобы разгон не повторялся однообразно.") {
+        tool(goydaText("Умный микс"), "Собирает подборку по избранному, истории и жанрам, чтобы разгон не повторялся однообразно.") {
             val history = readHistoryCounts()
             val pool = tracks.filterNot { blacklistedUris.contains(it.uri.toString()) }
             if (pool.isEmpty()) {
@@ -3911,7 +3917,7 @@ class MainActivity : AppCompatActivity() {
                 status.text = "Умный микс собран: ${finalMix.size} треков · жанровых групп: ${buckets.size}."
             }
         }
-        tool("Гойда судьбы (рулетка)", "Плеер сам случайно выбирает трек. Можно включить фильтры по избранному, истории, жанру или исполнителю.") {
+        tool(goydaText("Музыкальная рулетка"), "Плеер сам случайно выбирает трек. Можно включить фильтры по избранному, истории, жанру или исполнителю.") {
             showMusicRouletteFilters()
         }
         tool("Судьба решит", "Шесть закрытых карточек. Выбери одну — остальные можно открыть после, чтобы узнать, что могло выпасть.") {
@@ -4560,7 +4566,7 @@ class MainActivity : AppCompatActivity() {
                         updateNowPlaying()
                         if (::status.isInitialized && playbackState == Player.STATE_READY && controller?.isPlaying == true) {
                             lastPlaybackError = null
-                            status.text = "Гойда играет 🎵"
+                            status.text = goydaText("Воспроизведение") + " 🎵"
                         }
                         if (::status.isInitialized && playbackState == Player.STATE_IDLE && controller?.playWhenReady == true) {
                             val debug = getSharedPreferences("playback_debug", MODE_PRIVATE)
@@ -4903,7 +4909,7 @@ class MainActivity : AppCompatActivity() {
         saveFavorites()
         if (currentScreen == SCREEN_PLAYLIST && displayedTracksOverride != null && toolbarTitle.text == "Избранное") showFavorites()
         else if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
-        if (::status.isInitialized) status.text = if (favoriteUris.contains(key)) "Гойда добавлена в избранное" else "Гойда убрана из избранного"
+        if (::status.isInitialized) status.text = goydaText(if (favoriteUris.contains(key)) "Добавлено в избранное" else "Удалено из избранного")
     }
 
     private fun addBookmark(track: Track) {
@@ -5060,7 +5066,7 @@ class MainActivity : AppCompatActivity() {
                     val stageLabel = "MediaStore ${formatElapsed(queryMillis / 1000L)} · подготовка ${formatElapsed(prepareMillis / 1000L)} · дубликаты ${formatElapsed(dedupMillis / 1000L)} · запись ${formatElapsed(saveMillis / 1000L)}"
                     val base = "Найдено песен: ${tracks.size}"
                     if (tracks.size >= 500) unlockGoydaAchievement("library_500", "Библиотечный магнат", "В твоей коллекции уже 500 треков.")
-                    val scanQuip = listOf("Операция завершена. Пыль с пластинок сдута.", "Музыкальная разведка докладывает: всё найдено.", "Сканер выжил. Библиотека тоже.", "Гойда пересчитана, можно слушать.").random()
+                    val scanQuip = if (isGoydaInterface) listOf("Операция завершена. Пыль с пластинок сдута.", "Музыкальная разведка докладывает: всё найдено.", "Сканер выжил. Библиотека тоже.", "Гойда пересчитана, можно слушать.").random() else "Сканирование завершено."
                     if (::status.isInitialized) status.text = if (candidates.isEmpty()) "Музыка не найдена. Нажми кнопку, когда добавишь песни. · $elapsedLabel" else "$base · Гражданская Оборона: $civilDefenseCount · ${if (removed > 0) "скрыто копий: $removed · " else ""}кэш: $reusedCount · время: $elapsedLabel · $stageLabel · $scanQuip"
                     if (currentScreen == SCREEN_PLAYLIST) renderTrackList()
                     prepareQueue()
@@ -5335,7 +5341,7 @@ class MainActivity : AppCompatActivity() {
         emptyTrackListMessage = if (query.isEmpty()) {
             "Пока здесь тихо — добавь музыку в этот сборник."
         } else {
-            "По этому запросу гойда не найдена."
+            goydaText("По этому запросу ничего не найдено.")
         }
         trackListAdapter?.notifyDataSetChanged()
         if (query.isNotEmpty() && ::status.isInitialized) status.text = "Найдено ${visibleTrackItems.size} совпадений"

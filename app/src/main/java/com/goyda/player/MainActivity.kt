@@ -1931,10 +1931,9 @@ class MainActivity : AppCompatActivity() {
                     homePrefs.edit().putBoolean(key, checked).apply()
                     if (key == "visualizer") {
                         audioVisualizerView?.visibility = if (checked) View.VISIBLE else View.GONE
-                        if (checked && audioVisualizer == null) attachAudioVisualizer()
-                        if (!checked) { try { audioVisualizer?.enabled = false; audioVisualizer?.release() } catch (_: Exception) {}; audioVisualizer = null }
                     }
                     if (key == "waveform") waveformView.visibility = if (checked) View.VISIBLE else View.GONE
+                    if (key == "visualizer" || key == "waveform") attachAudioVisualizer()
                     if (key == "album_line" && ::trackSubline.isInitialized) trackSubline.visibility = if (checked) View.VISIBLE else View.GONE
                     if (key == "artist_line" && ::artistPlaying.isInitialized) artistPlaying.visibility = if (checked) View.VISIBLE else View.GONE
                     if (key == "cover" && ::playerCoverFrame.isInitialized) playerCoverFrame.visibility = if (checked) View.VISIBLE else View.GONE

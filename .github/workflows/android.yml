@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.11.2 — Multicolor UI
+name: Goyda Player 0.8.11.3 — Stable Signed APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.11.2-multicolor-ui ]
+    branches: [ release-0.8.11.3-stable-signing ]
     paths:
       - '**'
 
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}-0.8.11.2
+  group: goyda-player-android-${{ github.ref }}-0.8.11.3
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate Goyda Player 0.8.11.2 project
+      - name: Validate stable signing secrets
+        shell: bash
+        env:
+          GOYDA_KEYSTORE_BASE64: ${{ secrets.GOYDA_KEYSTORE_BASE64 }}
+          GOYDA_KEYSTORE_PASSWORD: ${{ secrets.GOYDA_KEYSTORE_PASSWORD }}
+          GOYDA_KEY_ALIAS: ${{ secrets.GOYDA_KEY_ALIAS }}
+          GOYDA_KEY_PASSWORD: ${{ secrets.GOYDA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$GOYDA_KEYSTORE_BASE64" || { echo "Missing GitHub secret GOYDA_KEYSTORE_BASE64"; exit 1; }
+          test -n "$GOYDA_KEYSTORE_PASSWORD" || { echo "Missing GitHub secret GOYDA_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$GOYDA_KEY_ALIAS" || { echo "Missing GitHub secret GOYDA_KEY_ALIAS"; exit 1; }
+          test -n "$GOYDA_KEY_PASSWORD" || { echo "Missing GitHub secret GOYDA_KEY_PASSWORD"; exit 1; }
+          printf '%s' "$GOYDA_KEYSTORE_BASE64" | base64 --decode > goyda-upload-key.jks
+          test -s goyda-upload-key.jks
+      - name: Validate Goyda Player project
         shell: bash
         run: |
           set -euo pipefail
@@ -38,29 +53,32 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.11.2"' app/build.gradle.kts
-          grep -q 'versionCode = 110' app/build.gradle.kts
-          grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
-          grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace assembleDebug
-      - name: Prepare APK and rebuilt source
+          grep -q 'versionName = "0.8.11.3"' app/build.gradle.kts
+          grep -q 'versionCode = 111' app/build.gradle.kts
+          grep -q 'applicationId = "com.goyda.player"' app/build.gradle.kts
+      - name: Build signed release APK
+        env:
+          GOYDA_KEYSTORE_FILE: goyda-upload-key.jks
+          GOYDA_KEYSTORE_PASSWORD: ${{ secrets.GOYDA_KEYSTORE_PASSWORD }}
+          GOYDA_KEY_ALIAS: ${{ secrets.GOYDA_KEY_ALIAS }}
+          GOYDA_KEY_PASSWORD: ${{ secrets.GOYDA_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+      - name: Verify APK signature and prepare artifacts
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
-          test -s dist/app-debug.apk
-          test -s dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip
-      - name: Upload rebuilt APK and source
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" dist/Goyda-Player-0.8.11.3.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs dist/Goyda-Player-0.8.11.3.apk
+          zip -qr dist/GoydaPlayer_0.8.11.3_STABLE_SIGNING_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
+          test -s dist/Goyda-Player-0.8.11.3.apk
+      - name: Upload stable signed APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.11.2-MULTICOLOR-UI
+          name: Goyda-Player-0.8.11.3-STABLE-SIGNED
           path: |
-            dist/*.apk
-            dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip
+            dist/Goyda-Player-0.8.11.3.apk
+            dist/GoydaPlayer_0.8.11.3_STABLE_SIGNING_SOURCE.zip
           if-no-files-found: error
-# Rebuild after restoring the original app identity and palette.
-
-# Credits publishing now waits for public signature verification; build uses the checked-in playback service.

@@ -290,7 +290,7 @@ class MainActivity : AppCompatActivity() {
     private val artworkExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val uiHandler = Handler(Looper.getMainLooper())
     private var scanStartedAt = 0L
-    private var scanStatusBase = if (isGoydaInterface) "Ищу гойду…" else "Поиск музыки…"
+    private var scanStatusBase = "Поиск музыки…"
     private val scanTimerUpdater = object : Runnable {
         override fun run() {
             if (!scanInProgress || !::status.isInitialized) return
@@ -1106,6 +1106,8 @@ class MainActivity : AppCompatActivity() {
         "Умный микс" -> "Гойда-микс"
         "Музыкальная рулетка" -> "Гойда судьбы (рулетка)"
         "Поиск музыки…" -> "Ищу гойду…"
+        "Сканирование всей библиотеки…" -> "Ищу гойду по всей библиотеке…"
+        "Поиск новых и изменённых песен…" -> "Ищу новую гойду среди добавленных и изменённых песен…"
         "Воспроизведение" -> "Гойда играет"
         "Добавлено в избранное" -> "Гойда добавлена в избранное"
         "Удалено из избранного" -> "Гойда убрана из избранного"
@@ -5006,7 +5008,7 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.startForegroundService(this, Intent(this, ScanKeepAliveService::class.java))
         if (::scanButton.isInitialized) scanButton.isEnabled = false
         val isInitialFullScan = !hasCompletedInitialScan
-        scanStatusBase = if (isInitialFullScan) "Ищу гойду по всей библиотеке…" else "Ищу новую гойду среди добавленных и изменённых песен…"
+        scanStatusBase = if (isInitialFullScan) goydaText("Сканирование всей библиотеки…") else goydaText("Поиск новых и изменённых песен…")
         if (::status.isInitialized) status.text = "$scanStatusBase · 00:00"
         uiHandler.removeCallbacks(scanTimerUpdater)
         uiHandler.postDelayed(scanTimerUpdater, 1000L)

@@ -2641,6 +2641,7 @@ class MainActivity : AppCompatActivity() {
 
         waveformView = WaveformView(this).apply {
             activeColor = COLOR_ORANGE
+            activeColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null
             inactiveColor = COLOR_DIVIDER
             onSeek = { fraction ->
                 val duration = controller?.duration ?: 0L

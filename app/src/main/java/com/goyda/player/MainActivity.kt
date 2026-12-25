@@ -347,9 +347,12 @@ class MainActivity : AppCompatActivity() {
         "Красная" to Palette(0xFFB3261E.toInt(), 0xFF690005.toInt(), 0xFFF9DEDC.toInt(), 0xFFFFB4AB.toInt(), 0xFF690005.toInt(), 0xFF93000A.toInt()),
         "Розовая" to Palette(0xFF9A4078.toInt(), 0xFF5E1648.toInt(), 0xFFFFD8E9.toInt(), 0xFFFFB0D2.toInt(), 0xFF641044.toInt(), 0xFF81265D.toInt()),
         "Монохромная" to Palette(0xFF555555.toInt(), 0xFF202020.toInt(), 0xFFE2E2E2.toInt(), 0xFFD0D0D0.toInt(), 0xFF303030.toInt(), 0xFF494949.toInt()),
-        "Радужная" to Palette(0xFFE52D55.toInt(), 0xFF78102E.toInt(), 0xFFFFD6E0.toInt(), 0xFFFF7895.toInt(), 0xFF5A1028.toInt(), 0xFF861D40.toInt(), 0xFFFF8A00.toInt(), 0xFFB95B00.toInt(), 0xFF00A86B.toInt(), 0xFF65E0B0.toInt(), listOf(0xFFE5004F.toInt(), 0xFFFF5A00.toInt(), 0xFFFFB800.toInt(), 0xFF00A651.toInt(), 0xFF00AEEF.toInt(), 0xFF2446A8.toInt(), 0xFF6B2D91.toInt(), 0xFF8B1E5D.toInt())),
-        "Украинская" to Palette(0xFF1769AA.toInt(), 0xFF0A3764.toInt(), 0xFFD6EAFE.toInt(), 0xFF79BFFF.toInt(), 0xFF07345F.toInt(), 0xFF174E7D.toInt(), 0xFFFFC928.toInt(), 0xFF8A6500.toInt(), 0xFF287FC4.toInt(), 0xFF9AD0FF.toInt(), listOf(0xFF1677D2.toInt(), 0xFFFFD43B.toInt())),
-        "Закат" to Palette(0xFFE45C42.toInt(), 0xFF762719.toInt(), 0xFFFFDED5.toInt(), 0xFFFFA18A.toInt(), 0xFF63251C.toInt(), 0xFF8D3A2D.toInt(), 0xFFB94C91.toInt(), 0xFFE89BC8.toInt(), 0xFFFFB64D.toInt(), 0xFFFFD18A.toInt(), listOf(0xFFE45C42.toInt(), 0xFFB94C91.toInt(), 0xFFFFB64D.toInt()))
+        "Графитовая" to Palette(0xFF59636F.toInt(), 0xFF202832.toInt(), 0xFFE0E5EB.toInt(), 0xFFBBC5D0.toInt(), 0xFF303A46.toInt(), 0xFF46515E.toInt(), swatches = listOf(0xFF59636F.toInt(), 0xFF303A46.toInt(), 0xFFBBC5D0.toInt())),
+        "Мятная" to Palette(0xFF287C70.toInt(), 0xFF073D36.toInt(), 0xFFD2F2EA.toInt(), 0xFFA8DED2.toInt(), 0xFF164E45.toInt(), 0xFF21665A.toInt(), swatches = listOf(0xFF287C70.toInt(), 0xFF164E45.toInt(), 0xFFA8DED2.toInt())),
+        "Небесная" to Palette(0xFF3977B8.toInt(), 0xFF12385F.toInt(), 0xFFD9EBFF.toInt(), 0xFFB6D7FA.toInt(), 0xFF1E4F80.toInt(), 0xFF2C639B.toInt(), swatches = listOf(0xFF3977B8.toInt(), 0xFF1E4F80.toInt(), 0xFFB6D7FA.toInt())),
+        "Бордовая" to Palette(0xFF8C354D.toInt(), 0xFF481321.toInt(), 0xFFF6DCE2.toInt(), 0xFFE8B7C3.toInt(), 0xFF5B2030.toInt(), 0xFF762B40.toInt(), swatches = listOf(0xFF8C354D.toInt(), 0xFF5B2030.toInt(), 0xFFE8B7C3.toInt())),
+        "Золотая" to Palette(0xFF8A641D.toInt(), 0xFF49320A.toInt(), 0xFFF4E5C5.toInt(), 0xFFE8CF98.toInt(), 0xFF5E4514.toInt(), 0xFF76551A.toInt(), swatches = listOf(0xFF8A641D.toInt(), 0xFF5E4514.toInt(), 0xFFE8CF98.toInt())),
+        "Сиреневая" to Palette(0xFF795A9B.toInt(), 0xFF39244F.toInt(), 0xFFEDE0FA.toInt(), 0xFFD7C0EE.toInt(), 0xFF4C3565.toInt(), 0xFF65477F.toInt(), swatches = listOf(0xFF795A9B.toInt(), 0xFF4C3565.toInt(), 0xFFD7C0EE.toInt()))
     )
     private val activePalette: Palette get() {
         val base = palettes[paletteName] ?: palettes.getValue("Лавандовая")
@@ -360,27 +363,17 @@ class MainActivity : AppCompatActivity() {
         }
         return base.copy(light = custom, lightDark = blend(custom, Color.BLACK, .62f), lightContainer = blend(custom, Color.WHITE, .78f), dark = blend(custom, Color.WHITE, .28f), darkOn = blend(custom, Color.BLACK, .72f), darkContainer = blend(custom, Color.BLACK, .48f))
     }
-    private val isMulticolorPalette: Boolean get() = paletteName == "Радужная" || paletteName == "Украинская" || paletteName == "Закат"
-    private var multicolorControlIndex = 0
-    private fun paletteTone(index: Int): Int = if (index == 0) (savedColor("custom_accent_hex") ?: activePalette.swatches[0]) else activePalette.swatches[index.coerceIn(0, activePalette.swatches.lastIndex)]
-    private fun paletteGradient(colors: List<Int>, radius: Int): android.graphics.drawable.GradientDrawable =
-        android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors.toIntArray()).apply { cornerRadius = dp(radius).toFloat() }
-    private fun nextMulticolorControlBackground(radius: Int): android.graphics.drawable.Drawable {
-        val colors = activePalette.swatches
-        val start = multicolorControlIndex++ % colors.size
-        return paletteGradient(listOf(colors[start], colors[(start + 1) % colors.size], colors[(start + 2) % colors.size]), radius)
-    }
-    private val COLOR_ORANGE: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.dark else activePalette.light
-    private val COLOR_ORANGE_DARK: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
-    private val COLOR_ORANGE_PALE: Int get() = if (isMulticolorPalette) tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFFFFBFE.toInt(), if (isDarkTheme) 0.28f else 0.13f, paletteTone(1)) else if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
-    private val COLOR_ON_ACCENT: Int get() = if (isMulticolorPalette) Color.WHITE else if (isDarkTheme) activePalette.darkOn else 0xFFFFFFFF.toInt()
-    private val COLOR_ACCENT_SECONDARY: Int get() = if (isMulticolorPalette) paletteTone(1) else if (isDarkTheme) activePalette.secondaryDark else activePalette.secondaryLight
-    private val COLOR_ACCENT_TERTIARY: Int get() = if (isMulticolorPalette) paletteTone(2.coerceAtMost(activePalette.swatches.lastIndex)) else if (isDarkTheme) activePalette.tertiaryDark else activePalette.tertiaryLight
+    private val COLOR_ORANGE: Int get() = if (isDarkTheme) activePalette.dark else activePalette.light
+    private val COLOR_ORANGE_DARK: Int get() = if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
+    private val COLOR_ORANGE_PALE: Int get() = if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
+    private val COLOR_ON_ACCENT: Int get() = if (isDarkTheme) activePalette.darkOn else 0xFFFFFFFF.toInt()
+    private val COLOR_ACCENT_SECONDARY: Int get() = if (isDarkTheme) activePalette.secondaryDark else activePalette.secondaryLight
+    private val COLOR_ACCENT_TERTIARY: Int get() = if (isDarkTheme) activePalette.tertiaryDark else activePalette.tertiaryLight
     private fun paletteSwatch(colors: List<Int>): android.graphics.drawable.Drawable =
-        android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            colors.toIntArray()
-        ).apply { cornerRadius = dp(18).toFloat() }
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(colors.firstOrNull() ?: COLOR_ORANGE)
+            cornerRadius = dp(18).toFloat()
+        }
     private fun tintSurface(base: Int, amount: Float, accent: Int = if (isDarkTheme) activePalette.dark else activePalette.light): Int {
         fun channel(shift: Int): Int {
             val a = (base shr shift) and 0xFF
@@ -1268,7 +1261,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(18), dp(18), dp(16))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                (if (isMulticolorPalette) activePalette.swatches.toIntArray() else intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_ACCENT_TERTIARY, COLOR_TOOLBAR))
+                intArrayOf(COLOR_ORANGE_PALE, COLOR_ORANGE, COLOR_TOOLBAR)
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), COLOR_ORANGE)
@@ -1432,7 +1425,7 @@ class MainActivity : AppCompatActivity() {
         if (::toolbarContainer.isInitialized) {
             toolbarContainer.setBackgroundColor(COLOR_WHITE)
             for (index in intArrayOf(0, 2, 3)) {
-                (toolbarContainer.getChildAt(index) as? TextView)?.background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 24) else roundedBackground(COLOR_TOOLBAR, 24)
+                (toolbarContainer.getChildAt(index) as? TextView)?.background = roundedBackground(COLOR_TOOLBAR, 24)
             }
             (toolbarContainer.getChildAt(1) as? TextView)?.setTextColor(COLOR_DARK)
         }
@@ -1441,7 +1434,7 @@ class MainActivity : AppCompatActivity() {
         if (::drawerHeaderContainer.isInitialized) {
             drawerHeaderContainer.background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                (if (isMulticolorPalette) activePalette.swatches.toIntArray() else intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR))
+                intArrayOf(COLOR_ORANGE_PALE, COLOR_ORANGE, COLOR_TOOLBAR)
             ).apply { cornerRadius = dp(26).toFloat() }
             (drawerHeaderContainer.getChildAt(0) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)
             (drawerHeaderContainer.getChildAt(1) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)
@@ -1449,11 +1442,11 @@ class MainActivity : AppCompatActivity() {
         if (::drawerFooterLabel.isInitialized) drawerFooterLabel.setTextColor(COLOR_MUTED)
         if (::waveformView.isInitialized) {
             waveformView.activeColor = COLOR_ORANGE
-            waveformView.activeColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null
+            waveformView.activeColors = null
             waveformView.inactiveColor = COLOR_DIVIDER
             waveformView.invalidate()
         }
-        audioVisualizerView?.let { it.paletteColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null; it.invalidate() }
+        audioVisualizerView?.let { it.paletteColors = null; it.invalidate() }
         updateDrawerSelection()
     }
 
@@ -1471,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
             for (childIndex in 0 until row.childCount) {
                 val child = row.getChildAt(childIndex) as? TextView ?: continue
                 if (childIndex == 0) {
-                    child.background = if (selected && isMulticolorPalette) paletteGradient(activePalette.swatches, 14) else roundedBackground(if (selected) COLOR_ORANGE else COLOR_TOOLBAR, 14)
+                    child.background = roundedBackground(if (selected) COLOR_ORANGE else COLOR_TOOLBAR, 14)
                     child.setTextColor(if (selected) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
                 } else {
                     child.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
@@ -2653,7 +2646,7 @@ class MainActivity : AppCompatActivity() {
 
         waveformView = WaveformView(this).apply {
             activeColor = COLOR_ORANGE
-            activeColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null
+            activeColors = null
             inactiveColor = COLOR_DIVIDER
             onSeek = { fraction ->
                 val duration = controller?.duration ?: 0L
@@ -2664,7 +2657,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(waveformView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(10)
         })
-        audioVisualizerView = AudioVisualizerView(this).apply { paletteColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null }
+        audioVisualizerView = AudioVisualizerView(this).apply { paletteColors = null }
         audioVisualizerView?.visibility = if (homeOption("visualizer", true)) View.VISIBLE else View.GONE
         body.addView(audioVisualizerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(5)
@@ -3076,7 +3069,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 is LinearLayout -> {
                     if (view.isClickable && view.childCount > 0) {
-                        view.background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 20) else goydaPanel(COLOR_TOOLBAR, 20)
+                        view.background = goydaPanel(COLOR_TOOLBAR, 20)
                         view.elevation = dp(1).toFloat()
                         (view.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
                             if (params.bottomMargin < dp(6)) params.bottomMargin = dp(8)
@@ -3115,8 +3108,8 @@ class MainActivity : AppCompatActivity() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         backgroundTintList = null
-        background = if (isMulticolorPalette) nextMulticolorControlBackground(16) else goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
-        setTextColor(if (filled || isMulticolorPalette) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
+        background = goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
+        setTextColor(if (filled) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
         elevation = dp(1).toFloat()
         stateListAnimator = null
     }

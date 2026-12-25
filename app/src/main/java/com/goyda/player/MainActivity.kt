@@ -346,9 +346,15 @@ class MainActivity : AppCompatActivity() {
         return base.copy(light = custom, lightDark = blend(custom, Color.BLACK, .62f), lightContainer = blend(custom, Color.WHITE, .78f), dark = blend(custom, Color.WHITE, .28f), darkOn = blend(custom, Color.BLACK, .72f), darkContainer = blend(custom, Color.BLACK, .48f))
     }
     private val isMulticolorPalette: Boolean get() = paletteName == "Радужная" || paletteName == "Украинская" || paletteName == "Закат"
-    private fun paletteTone(index: Int): Int = activePalette.swatches[index.coerceIn(0, activePalette.swatches.lastIndex)]
+    private var multicolorControlIndex = 0
+    private fun paletteTone(index: Int): Int = if (index == 0) (savedColor("custom_accent_hex") ?: activePalette.swatches[0]) else activePalette.swatches[index.coerceIn(0, activePalette.swatches.lastIndex)]
     private fun paletteGradient(colors: List<Int>, radius: Int): android.graphics.drawable.GradientDrawable =
         android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors.toIntArray()).apply { cornerRadius = dp(radius).toFloat() }
+    private fun nextMulticolorControlBackground(radius: Int): android.graphics.drawable.Drawable {
+        val colors = activePalette.swatches
+        val start = multicolorControlIndex++ % colors.size
+        return paletteGradient(listOf(colors[start], colors[(start + 1) % colors.size], colors[(start + 2) % colors.size]), radius)
+    }
     private val COLOR_ORANGE: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.dark else activePalette.light
     private val COLOR_ORANGE_DARK: Int get() = if (isMulticolorPalette) paletteTone(0) else if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
     private val COLOR_ORANGE_PALE: Int get() = if (isMulticolorPalette) tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFFFFBFE.toInt(), if (isDarkTheme) 0.28f else 0.13f, paletteTone(1)) else if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
@@ -3030,6 +3036,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyUnifiedTabStyle(root: View) {
         if (currentScreen == SCREEN_PLAYER) return
+        multicolorControlIndex = 0
 
         fun styleTree(view: View) {
             when (view) {
@@ -3091,7 +3098,7 @@ class MainActivity : AppCompatActivity() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         backgroundTintList = null
-        background = if (isMulticolorPalette) paletteGradient(activePalette.swatches, 16) else goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
+        background = if (isMulticolorPalette) nextMulticolorControlBackground(16) else goydaPanel(if (filled) COLOR_ORANGE else COLOR_ORANGE_PALE, 16)
         setTextColor(if (filled || isMulticolorPalette) COLOR_ON_ACCENT else COLOR_ORANGE_DARK)
         elevation = dp(1).toFloat()
         stateListAnimator = null

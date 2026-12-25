@@ -302,7 +302,7 @@ class MainActivity : AppCompatActivity() {
 
     private val themePrefs by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val themeMode: String get() = themePrefs.getString("theme_mode", "system") ?: "system"
-    private val paletteName: String get() = themePrefs.getString("palette", "Лавандовая") ?: "Лавандовая"
+    private val paletteName: String get() = (themePrefs.getString("palette", "Лавандовая") ?: "Лавандовая").let { if (palettes.containsKey(it)) it else "Лавандовая" }
     private fun savedColor(key: String): Int? = themePrefs.getString(key, null)?.let { raw ->
         try { Color.parseColor(if (raw.startsWith("#")) raw else "#$raw") } catch (_: Exception) { null }
     }
@@ -2226,8 +2226,7 @@ class MainActivity : AppCompatActivity() {
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
                     themePrefs.edit().putString("interface_wording_mode", values[which]).apply()
                     dialog.dismiss()
-                    showAppearanceSettings()
-                    rebuildDrawer()
+                    recreate()
                 }.setNegativeButton("Отмена", null).show()
         }, matchWidth().apply { topMargin = dp(10) })
         body.addView(settingsCard("Профили оформления", "Сохранение и переключение", "Сохраняй несколько вариантов темы, палитры и настроек главного экрана") {

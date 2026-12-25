@@ -3,7 +3,7 @@ name: Goyda Player 0.8.13 — Stable Signed APK
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.13-audio-reactive-waveform ]
+    branches: [ release-0.8.13-interface-modes-single-color-palettes ]
     paths:
       - 'app/**'
       - 'gradle/**'

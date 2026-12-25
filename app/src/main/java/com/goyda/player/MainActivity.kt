@@ -81,12 +81,27 @@ import java.util.concurrent.Executors
 
 private class WaveformView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val levels = floatArrayOf(
+    private var levels = floatArrayOf(
         .22f, .34f, .51f, .38f, .66f, .82f, .48f, .31f, .57f, .91f, .72f, .42f,
         .28f, .61f, .77f, .54f, .36f, .69f, .88f, .47f, .25f, .58f, .73f, .94f,
         .62f, .39f, .71f, .83f, .49f, .31f, .64f, .90f, .55f, .37f, .76f, .68f,
         .43f, .82f, .59f, .29f, .71f, .95f, .52f, .34f, .63f, .78f, .45f, .25f
     )
+    private var liveAudioLevels = false
+
+    /** Обновляет высоту полос по реальному FFT-сигналу, сохраняя плавность движения. */
+    fun updateAudioLevels(raw: FloatArray) {
+        if (raw.isEmpty()) return
+        val next = FloatArray(levels.size) { index ->
+            val sourceIndex = (index.toFloat() / levels.size * raw.size).toInt().coerceIn(0, raw.lastIndex)
+            val target = raw[sourceIndex].coerceIn(0.04f, 1f)
+            val previous = levels[index]
+            previous + (target - previous) * if (target > previous) 0.62f else 0.24f
+        }
+        levels = next
+        liveAudioLevels = true
+        postInvalidateOnAnimation()
+    }
     var progress: Float = 0f
         set(value) { field = value.coerceIn(0f, 1f); invalidate() }
     var activeColor: Int? = null
@@ -4472,7 +4487,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun attachAudioVisualizer() {
-        if (!homeOption("visualizer", true)) { audioVisualizerView?.visibility = View.GONE; return }
+        val waveformEnabled = homeOption("waveform", true) && ::waveformView.isInitialized && waveformView.visibility == View.VISIBLE
+        val visualizerEnabled = homeOption("visualizer", true) && audioVisualizerView?.visibility == View.VISIBLE
+        if (!waveformEnabled && !visualizerEnabled) {
+            try { audioVisualizer?.enabled = false; audioVisualizer?.release() } catch (_: Exception) { }
+            audioVisualizer = null
+            return
+        }
         try {
             audioVisualizer?.release()
             val sessionId = PlaybackService.audioSessionId
@@ -4482,7 +4503,10 @@ class MainActivity : AppCompatActivity() {
             visualizer.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
                 override fun onWaveFormDataCapture(visualizer: Visualizer?, waveform: ByteArray?, samplingRate: Int) { }
                 override fun onFftDataCapture(visualizer: Visualizer?, fft: ByteArray?, samplingRate: Int) {
-                    if (fft == null || audioVisualizerView?.visibility != View.VISIBLE) return
+                    if (fft == null) return
+                    val waveformVisible = ::waveformView.isInitialized && waveformView.visibility == View.VISIBLE
+                    val visualizerVisible = audioVisualizerView?.visibility == View.VISIBLE
+                    if (!waveformVisible && !visualizerVisible) return
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastVisualizerUiUpdateAt < 50L) return
                     lastVisualizerUiUpdateAt = now
@@ -4500,7 +4524,10 @@ class MainActivity : AppCompatActivity() {
                         }
                         levels[bar] = (peak / 90f).coerceIn(0.04f, 1f)
                     }
-                    runOnUiThread { audioVisualizerView?.update(levels) }
+                    runOnUiThread {
+                        if (waveformVisible && ::waveformView.isInitialized) waveformView.updateAudioLevels(levels)
+                        if (visualizerVisible) audioVisualizerView?.update(levels)
+                    }
                 }
             }, maxOf(1, Visualizer.getMaxCaptureRate() / 3), false, true)
             visualizer.enabled = true
@@ -4518,6 +4545,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 controller = controllerFuture.get()
                 controller?.playbackParameters = PlaybackParameters(speed, pitch)
+                // Сервис мог получить audioSessionId уже после создания экрана — подключаем FFT повторно.
+                attachAudioVisualizer()
                 controller?.addListener(object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         recordListeningHistory(mediaItem?.localConfiguration?.uri?.toString())

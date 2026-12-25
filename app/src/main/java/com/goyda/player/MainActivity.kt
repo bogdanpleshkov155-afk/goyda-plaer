@@ -333,7 +333,7 @@ class MainActivity : AppCompatActivity() {
         "Розовая" to Palette(0xFF9A4078.toInt(), 0xFF5E1648.toInt(), 0xFFFFD8E9.toInt(), 0xFFFFB0D2.toInt(), 0xFF641044.toInt(), 0xFF81265D.toInt()),
         "Монохромная" to Palette(0xFF555555.toInt(), 0xFF202020.toInt(), 0xFFE2E2E2.toInt(), 0xFFD0D0D0.toInt(), 0xFF303030.toInt(), 0xFF494949.toInt()),
         "Радужная" to Palette(0xFFE34B65.toInt(), 0xFF8C1736.toInt(), 0xFFFFD9E1.toInt(), 0xFFFF9EAE.toInt(), 0xFF5D1630.toInt(), 0xFF7C2440.toInt(), 0xFF269B79.toInt(), 0xFF70D9B6.toInt(), 0xFF6A55C7.toInt(), 0xFFB7A8FF.toInt(), listOf(0xFFE94B5A.toInt(), 0xFFFF963C.toInt(), 0xFFFFD447.toInt(), 0xFF38A96B.toInt(), 0xFF3689E8.toInt(), 0xFF8757C8.toInt())),
-        "Украинская" to Palette(0xFF1769AA.toInt(), 0xFF0A3764.toInt(), 0xFFD6EAFE.toInt(), 0xFF79BFFF.toInt(), 0xFF07345F.toInt(), 0xFF174E7D.toInt(), 0xFFFFC928.toInt(), 0xFF8A6500.toInt(), 0xFF287FC4.toInt(), 0xFF9AD0FF.toInt(), listOf(0xFF1677D2.toInt(), 0xFFFFD43B.toInt(), 0xFF1677D2.toInt())),
+        "Украинская" to Palette(0xFF1769AA.toInt(), 0xFF0A3764.toInt(), 0xFFD6EAFE.toInt(), 0xFF79BFFF.toInt(), 0xFF07345F.toInt(), 0xFF174E7D.toInt(), 0xFFFFC928.toInt(), 0xFF8A6500.toInt(), 0xFF287FC4.toInt(), 0xFF9AD0FF.toInt(), listOf(0xFF1677D2.toInt(), 0xFFFFD43B.toInt())),
         "Закат" to Palette(0xFFE45C42.toInt(), 0xFF762719.toInt(), 0xFFFFDED5.toInt(), 0xFFFFA18A.toInt(), 0xFF63251C.toInt(), 0xFF8D3A2D.toInt(), 0xFFB94C91.toInt(), 0xFFE89BC8.toInt(), 0xFFFFB64D.toInt(), 0xFFFFD18A.toInt(), listOf(0xFFE45C42.toInt(), 0xFFB94C91.toInt(), 0xFFFFB64D.toInt()))
     )
     private val activePalette: Palette get() {
@@ -356,8 +356,7 @@ class MainActivity : AppCompatActivity() {
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
             colors.toIntArray()
         ).apply { cornerRadius = dp(18).toFloat() }
-    private fun tintSurface(base: Int, amount: Float): Int {
-        val accent = if (isDarkTheme) activePalette.dark else activePalette.light
+    private fun tintSurface(base: Int, amount: Float, accent: Int = if (isDarkTheme) activePalette.dark else activePalette.light): Int {
         fun channel(shift: Int): Int {
             val a = (base shr shift) and 0xFF
             val b = (accent shr shift) and 0xFF
@@ -365,13 +364,13 @@ class MainActivity : AppCompatActivity() {
         }
         return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
-    private val COLOR_DARK: Int get() = tintSurface(if (isDarkTheme) 0xFFE6E1E5.toInt() else 0xFF1D1B20.toInt(), 0.06f)
-    private val COLOR_MUTED: Int get() = tintSurface(if (isDarkTheme) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt(), 0.12f)
-    private val COLOR_WHITE: Int get() = savedColor("custom_surface_hex") ?: tintSurface(if (isDarkTheme) 0xFF141218.toInt() else 0xFFFFFBFE.toInt(), 0.035f)
-    private val COLOR_TOOLBAR: Int get() = tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFF3EDF7.toInt(), 0.13f)
-    private val COLOR_SEARCH: Int get() = tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFF3EDF7.toInt(), 0.18f)
-    private val COLOR_DIVIDER: Int get() = tintSurface(if (isDarkTheme) 0xFF49454F.toInt() else 0xFFE7E0EC.toInt(), 0.20f)
-    private val COLOR_ART_PLACEHOLDER: Int get() = tintSurface(if (isDarkTheme) 0xFF332D41.toInt() else 0xFFE8DEF8.toInt(), 0.30f)
+    private val COLOR_DARK: Int get() = tintSurface(if (isDarkTheme) 0xFFE6E1E5.toInt() else 0xFF1D1B20.toInt(), 0.035f)
+    private val COLOR_MUTED: Int get() = tintSurface(if (isDarkTheme) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt(), 0.08f, COLOR_ACCENT_SECONDARY)
+    private val COLOR_WHITE: Int get() = savedColor("custom_surface_hex") ?: tintSurface(if (isDarkTheme) 0xFF141218.toInt() else 0xFFFFFBFE.toInt(), 0.025f)
+    private val COLOR_TOOLBAR: Int get() = tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFF3EDF7.toInt(), 0.16f, COLOR_ACCENT_SECONDARY)
+    private val COLOR_SEARCH: Int get() = tintSurface(if (isDarkTheme) 0xFF211F26.toInt() else 0xFFF3EDF7.toInt(), 0.13f, COLOR_ACCENT_TERTIARY)
+    private val COLOR_DIVIDER: Int get() = tintSurface(if (isDarkTheme) 0xFF49454F.toInt() else 0xFFE7E0EC.toInt(), 0.18f, COLOR_ACCENT_SECONDARY)
+    private val COLOR_ART_PLACEHOLDER: Int get() = tintSurface(if (isDarkTheme) 0xFF332D41.toInt() else 0xFFE8DEF8.toInt(), 0.24f, COLOR_ACCENT_TERTIARY)
 
     private val progressUpdater = object : Runnable {
         override fun run() {
@@ -1244,7 +1243,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(18), dp(18), dp(16))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR)
+                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_ACCENT_TERTIARY, COLOR_TOOLBAR)
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), COLOR_ORANGE)
@@ -2208,10 +2207,15 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Акцентный цвет применяется к кнопкам, выделению, индикаторам и другим элементам. Настройка сохраняется отдельно.", 13f, COLOR_MUTED).apply { setPadding(0, 0, 0, dp(12)) })
         palettes.forEach { (name, palette) ->
             val selected = name == paletteName
-            val swatch = View(this).apply {
-                background = paletteSwatch(palette.swatches.map { color ->
-                    if (isDarkTheme) Color.rgb((Color.red(color) * .72f).toInt(), (Color.green(color) * .72f).toInt(), (Color.blue(color) * .72f).toInt()) else color
-                })
+            val swatch = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = roundedBackground(Color.TRANSPARENT, 10)
+                clipToOutline = true
+                palette.swatches.forEach { color ->
+                    val shownColor = if (isDarkTheme) Color.rgb((Color.red(color) * .82f).toInt(), (Color.green(color) * .82f).toInt(), (Color.blue(color) * .82f).toInt()) else color
+                    addView(View(this@MainActivity).apply { setBackgroundColor(shownColor) },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                }
             }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

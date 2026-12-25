@@ -34,6 +34,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Compile debug build (code validation)
+        run: gradle --no-daemon --stacktrace assembleDebug
       - name: Validate stable signing secrets
         shell: bash
         env:

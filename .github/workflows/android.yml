@@ -3,7 +3,7 @@ name: Goyda Player 0.8.13 — Debug APK
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.13-audio-reactive-waveform ]
+    branches: [ release-0.8.13-interface-modes ]
     paths:
       - 'app/**'
       - 'gradle/**'
@@ -56,12 +56,12 @@ jobs:
           test -n "$APK"
           cp "$APK" dist/Goyda-Player-0.8.13-DEBUG.apk
           zip -qr dist/GoydaPlayer_0.8.13_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
-          test -s dist/Goyda-Player-0.8.13.apk
-      - name: Upload stable signed APK and source
+          test -s dist/Goyda-Player-0.8.13-DEBUG.apk
+      - name: Upload debug APK and source
         uses: actions/upload-artifact@v4
         with:
           name: Goyda-Player-0.8.13-DEBUG
           path: |
-            dist/Goyda-Player-0.8.13.apk
-            dist/GoydaPlayer_0.8.13_STABLE_SIGNING_SOURCE.zip
+            dist/Goyda-Player-0.8.13-DEBUG.apk
+            dist/GoydaPlayer_0.8.13_SOURCE.zip
           if-no-files-found: error

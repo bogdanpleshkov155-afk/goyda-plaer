@@ -59,7 +59,7 @@ jobs:
           name: Goyda-Player-0.8.11-MULTICOLOR-PALETTES
           path: |
             dist/*.apk
-            dist/GoydaPlayer_0.8.10_FULL_UPGRADE.zip
+            dist/GoydaPlayer_0.8.11_MULTICOLOR_PALETTES.zip
           if-no-files-found: error
 # Rebuild after restoring the original app identity and palette.
 

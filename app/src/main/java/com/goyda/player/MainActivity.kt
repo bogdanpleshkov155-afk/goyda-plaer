@@ -1244,7 +1244,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(18), dp(18), dp(16))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(COLOR_ORANGE_PALE, COLOR_TOOLBAR)
+                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR)
             ).apply {
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(1), COLOR_ORANGE)
@@ -1417,7 +1417,7 @@ class MainActivity : AppCompatActivity() {
         if (::drawerHeaderContainer.isInitialized) {
             drawerHeaderContainer.background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(COLOR_ORANGE_PALE, COLOR_TOOLBAR)
+                intArrayOf(COLOR_ORANGE_PALE, COLOR_ACCENT_SECONDARY, COLOR_TOOLBAR)
             ).apply { cornerRadius = dp(26).toFloat() }
             (drawerHeaderContainer.getChildAt(0) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)
             (drawerHeaderContainer.getChildAt(1) as? TextView)?.setTextColor(COLOR_ORANGE_DARK)

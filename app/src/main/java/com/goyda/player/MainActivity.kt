@@ -90,6 +90,7 @@ private class WaveformView(context: android.content.Context) : View(context) {
     var progress: Float = 0f
         set(value) { field = value.coerceIn(0f, 1f); invalidate() }
     var activeColor: Int? = null
+    var activeColors: IntArray? = null
     var inactiveColor: Int? = null
     var onSeek: ((Float) -> Unit)? = null
 
@@ -104,7 +105,7 @@ private class WaveformView(context: android.content.Context) : View(context) {
             val barHeight = maxHeight * level
             val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             paint.color = if (index.toFloat() / levels.size <= progress) {
-                activeColor ?: if (dark) 0xFFD0BCFF.toInt() else 0xFF6750A4.toInt()
+                activeColors?.takeIf { it.isNotEmpty() }?.let { it[index % it.size] } ?: activeColor ?: if (dark) 0xFFD0BCFF.toInt() else 0xFF6750A4.toInt()
             } else {
                 inactiveColor ?: if (dark) 0xFF49454F.toInt() else 0xFFCAC4D0.toInt()
             }
@@ -129,6 +130,7 @@ private class WaveformView(context: android.content.Context) : View(context) {
 private class AudioVisualizerView(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var levels = FloatArray(32) { 0.08f }
+    var paletteColors: IntArray? = null
 
     fun update(raw: FloatArray) {
         levels = raw.copyOf(32)
@@ -142,7 +144,7 @@ private class AudioVisualizerView(context: android.content.Context) : View(conte
         val center = height / 2f
         levels.forEachIndexed { index, level ->
             val h = (height * 0.82f * level.coerceIn(0.04f, 1f)).coerceAtLeast(dp(3).toFloat())
-            paint.color = 0xFF6750A4.toInt()
+            paint.color = paletteColors?.takeIf { it.isNotEmpty() }?.let { it[index % it.size] } ?: 0xFF6750A4.toInt()
             val left = index * (barWidth + gap)
             canvas.drawRoundRect(RectF(left, center - h / 2f, left + barWidth, center + h / 2f), barWidth, barWidth, paint)
         }
@@ -1434,9 +1436,11 @@ class MainActivity : AppCompatActivity() {
         if (::drawerFooterLabel.isInitialized) drawerFooterLabel.setTextColor(COLOR_MUTED)
         if (::waveformView.isInitialized) {
             waveformView.activeColor = COLOR_ORANGE
+            waveformView.activeColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null
             waveformView.inactiveColor = COLOR_DIVIDER
             waveformView.invalidate()
         }
+        audioVisualizerView?.let { it.paletteColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null; it.invalidate() }
         updateDrawerSelection()
     }
 
@@ -2647,7 +2651,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(waveformView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(10)
         })
-        audioVisualizerView = AudioVisualizerView(this)
+        audioVisualizerView = AudioVisualizerView(this).apply { paletteColors = if (isMulticolorPalette) activePalette.swatches.toIntArray() else null }
         audioVisualizerView?.visibility = if (homeOption("visualizer", true)) View.VISIBLE else View.GONE
         body.addView(audioVisualizerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
             topMargin = dp(5)

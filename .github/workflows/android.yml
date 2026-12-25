@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.12 — Stable Signed APK
+name: Goyda Player 0.8.13 — Debug APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.12-audio-reactive-waveform ]
+    branches: [ release-0.8.13-audio-reactive-waveform ]
     paths:
       - 'app/**'
       - 'gradle/**'
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}-0.8.12
+  group: goyda-player-android-${{ github.ref }}-0.8.13
   cancel-in-progress: true
 
 jobs:
@@ -34,21 +34,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate stable signing secrets
-        shell: bash
-        env:
-          GOYDA_KEYSTORE_BASE64: ${{ secrets.GOYDA_KEYSTORE_BASE64 }}
-          GOYDA_KEYSTORE_PASSWORD: ${{ secrets.GOYDA_KEYSTORE_PASSWORD }}
-          GOYDA_KEY_ALIAS: ${{ secrets.GOYDA_KEY_ALIAS }}
-          GOYDA_KEY_PASSWORD: ${{ secrets.GOYDA_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$GOYDA_KEYSTORE_BASE64" || { echo "Missing GitHub secret GOYDA_KEYSTORE_BASE64"; exit 1; }
-          test -n "$GOYDA_KEYSTORE_PASSWORD" || { echo "Missing GitHub secret GOYDA_KEYSTORE_PASSWORD"; exit 1; }
-          test -n "$GOYDA_KEY_ALIAS" || { echo "Missing GitHub secret GOYDA_KEY_ALIAS"; exit 1; }
-          test -n "$GOYDA_KEY_PASSWORD" || { echo "Missing GitHub secret GOYDA_KEY_PASSWORD"; exit 1; }
-          printf '%s' "$GOYDA_KEYSTORE_BASE64" | base64 --decode > goyda-upload-key.jks
-          test -s goyda-upload-key.jks
       - name: Validate Goyda Player project
         shell: bash
         run: |
@@ -57,32 +42,26 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.12"' app/build.gradle.kts
-          grep -q 'versionCode = 112' app/build.gradle.kts
+          grep -q 'versionName = "0.8.13"' app/build.gradle.kts
+          grep -q 'versionCode = 113' app/build.gradle.kts
           grep -q 'applicationId = "com.goyda.player"' app/build.gradle.kts
-      - name: Build signed release APK
-        env:
-          GOYDA_KEYSTORE_FILE: goyda-upload-key.jks
-          GOYDA_KEYSTORE_PASSWORD: ${{ secrets.GOYDA_KEYSTORE_PASSWORD }}
-          GOYDA_KEY_ALIAS: ${{ secrets.GOYDA_KEY_ALIAS }}
-          GOYDA_KEY_PASSWORD: ${{ secrets.GOYDA_KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace assembleRelease
-      - name: Verify APK signature and prepare artifacts
+      - name: Build debug APK without signing secrets
+        run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Prepare debug APK artifact
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          cp "$APK" dist/Goyda-Player-0.8.12.apk
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs dist/Goyda-Player-0.8.12.apk
-          zip -qr dist/GoydaPlayer_0.8.12_STABLE_SIGNING_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
-          test -s dist/Goyda-Player-0.8.12.apk
+          cp "$APK" dist/Goyda-Player-0.8.13-DEBUG.apk
+          zip -qr dist/GoydaPlayer_0.8.13_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
+          test -s dist/Goyda-Player-0.8.13.apk
       - name: Upload stable signed APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.12-STABLE-SIGNED
+          name: Goyda-Player-0.8.13-DEBUG
           path: |
-            dist/Goyda-Player-0.8.12.apk
-            dist/GoydaPlayer_0.8.12_STABLE_SIGNING_SOURCE.zip
+            dist/Goyda-Player-0.8.13.apk
+            dist/GoydaPlayer_0.8.13_STABLE_SIGNING_SOURCE.zip
           if-no-files-found: error

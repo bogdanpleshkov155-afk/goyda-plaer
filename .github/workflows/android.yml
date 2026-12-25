@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.12 — Stable Signed APK
+name: Goyda Player 0.8.13 — Stable Signed APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.12-audio-reactive-waveform ]
+    branches: [ release-0.8.13-audio-reactive-waveform ]
     paths:
       - 'app/**'
       - 'gradle/**'
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}-0.8.12
+  group: goyda-player-android-${{ github.ref }}-0.8.13
   cancel-in-progress: true
 
 jobs:
@@ -57,8 +57,8 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.12"' app/build.gradle.kts
-          grep -q 'versionCode = 112' app/build.gradle.kts
+          grep -q 'versionName = "0.8.13"' app/build.gradle.kts
+          grep -q 'versionCode = 113' app/build.gradle.kts
           grep -q 'applicationId = "com.goyda.player"' app/build.gradle.kts
       - name: Build signed release APK
         env:
@@ -74,15 +74,15 @@ jobs:
           mkdir -p dist
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          cp "$APK" dist/Goyda-Player-0.8.12.apk
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs dist/Goyda-Player-0.8.12.apk
-          zip -qr dist/GoydaPlayer_0.8.12_STABLE_SIGNING_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
-          test -s dist/Goyda-Player-0.8.12.apk
+          cp "$APK" dist/Goyda-Player-0.8.13.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs dist/Goyda-Player-0.8.13.apk
+          zip -qr dist/GoydaPlayer_0.8.13_STABLE_SIGNING_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
+          test -s dist/Goyda-Player-0.8.13.apk
       - name: Upload stable signed APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.12-STABLE-SIGNED
+          name: Goyda-Player-0.8.13-STABLE-SIGNED
           path: |
-            dist/Goyda-Player-0.8.12.apk
-            dist/GoydaPlayer_0.8.12_STABLE_SIGNING_SOURCE.zip
+            dist/Goyda-Player-0.8.13.apk
+            dist/GoydaPlayer_0.8.13_STABLE_SIGNING_SOURCE.zip
           if-no-files-found: error

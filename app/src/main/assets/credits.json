@@ -1,5 +1,5 @@
 {
-  "sequence": 22,
+  "sequence": 23,
   "categories": [
     {
       "id": "developers",
@@ -55,12 +55,6 @@
           "name": "Иван Охлобыстин",
           "description": "Гойда старший",
           "note": "ГООООООЙДА",
-          "links": []
-        },
-        {
-          "name": "поимрьмсери",
-          "description": "",
-          "note": "",
           "links": []
         }
       ],

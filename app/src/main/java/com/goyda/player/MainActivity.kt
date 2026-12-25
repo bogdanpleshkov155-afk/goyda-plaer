@@ -87,7 +87,6 @@ private class WaveformView(context: android.content.Context) : View(context) {
         .62f, .39f, .71f, .83f, .49f, .31f, .64f, .90f, .55f, .37f, .76f, .68f,
         .43f, .82f, .59f, .29f, .71f, .95f, .52f, .34f, .63f, .78f, .45f, .25f
     )
-    private var liveAudioLevels = false
 
     /** Обновляет высоту полос по реальному FFT-сигналу, сохраняя плавность движения. */
     fun updateAudioLevels(raw: FloatArray) {
@@ -96,10 +95,9 @@ private class WaveformView(context: android.content.Context) : View(context) {
             val sourceIndex = (index.toFloat() / levels.size * raw.size).toInt().coerceIn(0, raw.lastIndex)
             val target = raw[sourceIndex].coerceIn(0.04f, 1f)
             val previous = levels[index]
-            previous + (target - previous) * if (target > previous) 0.62f else 0.24f
+            previous + (target - previous) * (if (target > previous) 0.62f else 0.24f)
         }
         levels = next
-        liveAudioLevels = true
         postInvalidateOnAnimation()
     }
     var progress: Float = 0f

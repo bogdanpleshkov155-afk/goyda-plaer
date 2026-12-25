@@ -1,9 +1,9 @@
-name: Goyda Player 0.8.11.2 — Expanded Pride Palette
+name: Goyda Player 0.8.11.2 — Multicolor UI
 
 on:
   workflow_dispatch:
   push:
-    branches: [ release-0.8.11.2-pride-spectrum ]
+    branches: [ release-0.8.11.2-multicolor-ui ]
     paths:
       - '**'
 
@@ -39,7 +39,7 @@ jobs:
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
           grep -q 'versionName = "0.8.11.2"' app/build.gradle.kts
-          grep -q 'versionCode = 109' app/build.gradle.kts
+          grep -q 'versionCode = 110' app/build.gradle.kts
           grep -q 'CreditsActivity' app/src/main/AndroidManifest.xml
           grep -q 'CreditsActivity::class.java' "$SRC/MainActivity.kt"
       - name: Build debug APK
@@ -50,13 +50,13 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp -v app/build/outputs/apk/debug/*.apk dist/
-          zip -qr dist/GoydaPlayer_0.8.11.2_PRIDE_SPECTRUM.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
+          zip -qr dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*'
           test -s dist/app-debug.apk
           test -s dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip
       - name: Upload rebuilt APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: Goyda-Player-0.8.11.2-PRIDE-SPECTRUM
+          name: Goyda-Player-0.8.11.2-MULTICOLOR-UI
           path: |
             dist/*.apk
             dist/GoydaPlayer_0.8.11.2_MULTICOLOR_UI.zip

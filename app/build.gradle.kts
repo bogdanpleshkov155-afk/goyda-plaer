@@ -11,8 +11,24 @@ android {
         applicationId = "com.goyda.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 110
-        versionName = "0.8.11.2"
+        versionCode = 111
+        versionName = "0.8.11.3"
+    }
+
+    signingConfigs {
+        create("stable") {
+            storeFile = file(System.getenv("GOYDA_KEYSTORE_FILE") ?: "goyda-upload-key.jks")
+            storePassword = System.getenv("GOYDA_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("GOYDA_KEY_ALIAS")
+            keyPassword = System.getenv("GOYDA_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("stable")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {

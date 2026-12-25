@@ -3065,7 +3065,6 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyUnifiedTabStyle(root: View) {
         if (currentScreen == SCREEN_PLAYER) return
-        multicolorControlIndex = 0
 
         fun styleTree(view: View) {
             when (view) {

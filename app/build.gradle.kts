@@ -11,8 +11,8 @@ android {
         applicationId = "com.goyda.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 109
-        versionName = "0.8.11.1"
+        versionCode = 110
+        versionName = "0.8.11.2"
     }
 
     compileOptions {

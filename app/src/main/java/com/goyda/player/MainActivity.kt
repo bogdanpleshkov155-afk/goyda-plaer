@@ -315,7 +315,13 @@ class MainActivity : AppCompatActivity() {
     private val isDarkTheme: Boolean
         get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    private data class Palette(val light: Int, val lightDark: Int, val lightContainer: Int, val dark: Int, val darkOn: Int, val darkContainer: Int)
+    private data class Palette(
+        val light: Int, val lightDark: Int, val lightContainer: Int,
+        val dark: Int, val darkOn: Int, val darkContainer: Int,
+        val secondaryLight: Int = light, val secondaryDark: Int = dark,
+        val tertiaryLight: Int = light, val tertiaryDark: Int = dark,
+        val swatches: List<Int> = listOf(light, light, light)
+    )
     private val palettes = linkedMapOf(
         "Лавандовая" to Palette(0xFF6750A4.toInt(), 0xFF21005D.toInt(), 0xFFEADDFF.toInt(), 0xFFD0BCFF.toInt(), 0xFF381E72.toInt(), 0xFF4F378B.toInt()),
         "Синяя" to Palette(0xFF315DA8.toInt(), 0xFF102D62.toInt(), 0xFFD9E2FF.toInt(), 0xFFB4C7FF.toInt(), 0xFF17366F.toInt(), 0xFF294A86.toInt()),
@@ -325,7 +331,10 @@ class MainActivity : AppCompatActivity() {
         "Оранжевая" to Palette(0xFF9A4600.toInt(), 0xFF522300.toInt(), 0xFFFFDCC2.toInt(), 0xFFFFB783.toInt(), 0xFF542000.toInt(), 0xFF783300.toInt()),
         "Красная" to Palette(0xFFB3261E.toInt(), 0xFF690005.toInt(), 0xFFF9DEDC.toInt(), 0xFFFFB4AB.toInt(), 0xFF690005.toInt(), 0xFF93000A.toInt()),
         "Розовая" to Palette(0xFF9A4078.toInt(), 0xFF5E1648.toInt(), 0xFFFFD8E9.toInt(), 0xFFFFB0D2.toInt(), 0xFF641044.toInt(), 0xFF81265D.toInt()),
-        "Монохромная" to Palette(0xFF555555.toInt(), 0xFF202020.toInt(), 0xFFE2E2E2.toInt(), 0xFFD0D0D0.toInt(), 0xFF303030.toInt(), 0xFF494949.toInt())
+        "Монохромная" to Palette(0xFF555555.toInt(), 0xFF202020.toInt(), 0xFFE2E2E2.toInt(), 0xFFD0D0D0.toInt(), 0xFF303030.toInt(), 0xFF494949.toInt()),
+        "Радужная" to Palette(0xFFE34B65.toInt(), 0xFF8C1736.toInt(), 0xFFFFD9E1.toInt(), 0xFFFF9EAE.toInt(), 0xFF5D1630.toInt(), 0xFF7C2440.toInt(), 0xFF269B79.toInt(), 0xFF70D9B6.toInt(), 0xFF6A55C7.toInt(), 0xFFB7A8FF.toInt(), listOf(0xFFE94B5A.toInt(), 0xFFFF963C.toInt(), 0xFFFFD447.toInt(), 0xFF38A96B.toInt(), 0xFF3689E8.toInt(), 0xFF8757C8.toInt())),
+        "Украинская" to Palette(0xFF1769AA.toInt(), 0xFF0A3764.toInt(), 0xFFD6EAFE.toInt(), 0xFF79BFFF.toInt(), 0xFF07345F.toInt(), 0xFF174E7D.toInt(), 0xFFFFC928.toInt(), 0xFF8A6500.toInt(), 0xFF287FC4.toInt(), 0xFF9AD0FF.toInt(), listOf(0xFF1677D2.toInt(), 0xFFFFD43B.toInt(), 0xFF1677D2.toInt())),
+        "Закат" to Palette(0xFFE45C42.toInt(), 0xFF762719.toInt(), 0xFFFFDED5.toInt(), 0xFFFFA18A.toInt(), 0xFF63251C.toInt(), 0xFF8D3A2D.toInt(), 0xFFB94C91.toInt(), 0xFFE89BC8.toInt(), 0xFFFFB64D.toInt(), 0xFFFFD18A.toInt(), listOf(0xFFE45C42.toInt(), 0xFFB94C91.toInt(), 0xFFFFB64D.toInt()))
     )
     private val activePalette: Palette get() {
         val base = palettes[paletteName] ?: palettes.getValue("Лавандовая")
@@ -340,6 +349,13 @@ class MainActivity : AppCompatActivity() {
     private val COLOR_ORANGE_DARK: Int get() = if (isDarkTheme) activePalette.darkOn else activePalette.lightDark
     private val COLOR_ORANGE_PALE: Int get() = if (isDarkTheme) activePalette.darkContainer else activePalette.lightContainer
     private val COLOR_ON_ACCENT: Int get() = if (isDarkTheme) activePalette.darkOn else 0xFFFFFFFF.toInt()
+    private val COLOR_ACCENT_SECONDARY: Int get() = if (isDarkTheme) activePalette.secondaryDark else activePalette.secondaryLight
+    private val COLOR_ACCENT_TERTIARY: Int get() = if (isDarkTheme) activePalette.tertiaryDark else activePalette.tertiaryLight
+    private fun paletteSwatch(colors: List<Int>): android.graphics.drawable.Drawable =
+        android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            colors.toIntArray()
+        ).apply { cornerRadius = dp(18).toFloat() }
     private fun tintSurface(base: Int, amount: Float): Int {
         val accent = if (isDarkTheme) activePalette.dark else activePalette.light
         fun channel(shift: Int): Int {
@@ -2192,7 +2208,11 @@ class MainActivity : AppCompatActivity() {
         body.addView(label("Акцентный цвет применяется к кнопкам, выделению, индикаторам и другим элементам. Настройка сохраняется отдельно.", 13f, COLOR_MUTED).apply { setPadding(0, 0, 0, dp(12)) })
         palettes.forEach { (name, palette) ->
             val selected = name == paletteName
-            val swatch = View(this).apply { background = roundedBackground(if (isDarkTheme) palette.dark else palette.light, 18) }
+            val swatch = View(this).apply {
+                background = paletteSwatch(palette.swatches.map { color ->
+                    if (isDarkTheme) Color.rgb((Color.red(color) * .72f).toInt(), (Color.green(color) * .72f).toInt(), (Color.blue(color) * .72f).toInt()) else color
+                })
+            }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -2852,6 +2872,10 @@ class MainActivity : AppCompatActivity() {
                 holder.title.text = track.title
                 holder.title.setTextColor(if (selected) COLOR_ORANGE_DARK else COLOR_DARK)
                 holder.artist.text = "${track.artist}${if (track.album.isNotBlank()) "  ·  ${track.album}" else ""}"
+                holder.favorite.setTextColor(COLOR_ACCENT_TERTIARY)
+                holder.bookmark.setTextColor(COLOR_ACCENT_SECONDARY)
+                holder.playing.setTextColor(COLOR_ACCENT_TERTIARY)
+                holder.menu.setTextColor(COLOR_ACCENT_SECONDARY)
                 holder.favorite.visibility = if (favoriteUris.contains(trackKey)) View.VISIBLE else View.GONE
                 holder.bookmark.visibility = if (bookmarkPositions.containsKey(trackKey) || bookmarkMarks[trackKey]?.isNotEmpty() == true) View.VISIBLE else View.GONE
                 holder.playing.visibility = if (selected) View.VISIBLE else View.GONE

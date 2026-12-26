@@ -69,6 +69,26 @@ class CreditsActivity : Activity() {
     private val primaryText: Int get() = if (darkMode) 0xFFE6E1E5.toInt() else 0xFF1D1B20.toInt()
     private val secondaryText: Int get() = if (darkMode) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt()
 
+    // Localize only the credits screen controls and explanatory UI.
+    // The actual contributor names, roles and thank-you text remain untouched.
+    private fun localized(value: String): String {
+        val language = appearance.getString("app_language", "ru") ?: "ru"
+        if (language == "ru") return value
+        val maps = mapOf(
+            "en" to mapOf("Благодарности" to "Credits", "Копировать ошибку загрузки" to "Copy loading error", "Ошибка загрузки благодарностей" to "Credits loading error", "Диагностика скопирована" to "Diagnostic copied", "Режим автора / управление списком" to "Author mode / manage list", "Импортировать благодарности?" to "Import credits?", "Текущий список будет заменён импортированным. Ничего не публикуется до отдельного нажатия кнопки публикации." to "The current list will be replaced by the imported list. Nothing is published until you press Publish.", "Отмена" to "Cancel", "Импортировать" to "Import", "Опубликовать изменения" to "Publish changes", "Файл слишком большой (максимум 512 КБ)" to "File is too large (512 KB maximum)", "Не удалось открыть файл" to "Could not open file", "Не удалось сохранить файл" to "Could not save file", "неверный файл" to "invalid file"),
+            "uk" to mapOf("Благодарности" to "Подяки", "Копировать ошибку загрузки" to "Копіювати помилку завантаження", "Ошибка загрузки благодарностей" to "Помилка завантаження подяк", "Диагностика скопирована" to "Діагностику скопійовано", "Режим автора / управление списком" to "Режим автора / керування списком", "Импортировать благодарности?" to "Імпортувати подяки?", "Отмена" to "Скасувати", "Импортировать" to "Імпортувати", "Опубликовать изменения" to "Опублікувати зміни", "Не удалось открыть файл" to "Не вдалося відкрити файл", "Не удалось сохранить файл" to "Не вдалося зберегти файл"),
+            "de" to mapOf("Благодарности" to "Danksagungen", "Копировать ошибку загрузки" to "Ladefehler kopieren", "Ошибка загрузки благодарностей" to "Fehler beim Laden der Danksagungen", "Диагностика скопирована" to "Diagnose kopiert", "Режим автора / управление списком" to "Autormodus / Liste verwalten", "Импортировать благодарности?" to "Danksagungen importieren?", "Отмена" to "Abbrechen", "Импортировать" to "Importieren", "Опубликовать изменения" to "Änderungen veröffentlichen", "Не удалось открыть файл" to "Datei konnte nicht geöffnet werden", "Не удалось сохранить файл" to "Datei konnte nicht gespeichert werden"),
+            "fr" to mapOf("Благодарности" to "Remerciements", "Копировать ошибку загрузки" to "Copier l’erreur de chargement", "Ошибка загрузки благодарностей" to "Erreur de chargement des remerciements", "Диагностика скопирована" to "Diagnostic copié", "Режим автора / управление списком" to "Mode auteur / gérer la liste", "Импортировать благодарности?" to "Importer les remerciements ?", "Отмена" to "Annuler", "Импортировать" to "Importer", "Опубликовать изменения" to "Publier les modifications", "Не удалось открыть файл" to "Impossible d’ouvrir le fichier", "Не удалось сохранить файл" to "Impossible d’enregistrer le fichier"),
+            "es" to mapOf("Благодарности" to "Agradecimientos", "Копировать ошибку загрузки" to "Copiar error de carga", "Ошибка загрузки благодарностей" to "Error al cargar agradecimientos", "Диагностика скопирована" to "Diagnóstico copiado", "Режим автора / управление списком" to "Modo autor / administrar lista", "Импортировать благодарности?" to "¿Importar agradecimientos?", "Отмена" to "Cancelar", "Импортировать" to "Importar", "Опубликовать изменения" to "Publicar cambios", "Не удалось открыть файл" to "No se pudo abrir el archivo", "Не удалось сохранить файл" to "No se pudo guardar el archivo"),
+            "pl" to mapOf("Благодарности" to "Podziękowania", "Копировать ошибку загрузки" to "Kopiuj błąd ładowania", "Ошибка загрузки благодарностей" to "Błąd ładowania podziękowań", "Диагностика скопирована" to "Skopiowano diagnostykę", "Режим автора / управление списком" to "Tryb autora / zarządzanie listą", "Импортировать благодарности?" to "Zaimportować podziękowania?", "Отмена" to "Anuluj", "Импортировать" to "Importuj", "Опубликовать изменения" to "Opublikuj zmiany", "Не удалось открыть файл" to "Nie udało się otworzyć pliku", "Не удалось сохранить файл" to "Nie udało się zapisać pliku"),
+            "pt-BR" to mapOf("Благодарности" to "Agradecimentos", "Копировать ошибку загрузки" to "Copiar erro de carregamento", "Ошибка загрузки благодарностей" to "Erro ao carregar agradecimentos", "Диагностика скопирована" to "Diagnóstico copiado", "Режим автора / управление списком" to "Modo autor / gerenciar lista", "Импортировать благодарности?" to "Importar agradecimentos?", "Отмена" to "Cancelar", "Импортировать" to "Importar", "Опубликовать изменения" to "Publicar alterações", "Не удалось открыть файл" to "Não foi possível abrir o arquivo", "Не удалось сохранить файл" to "Não foi possível salvar o arquivo"),
+            "ru_pre1918" to mapOf("Благодарности" to "Благодарности", "Отмена" to "Отмѣна", "Импортировать" to "Импортировать", "Опубликовать изменения" to "Обнародовать измѣненія"),
+            "cu" to mapOf("Благодарности" to "Благодарственныя писанія", "Отмена" to "Отложити", "Импортировать" to "Внести", "Опубликовать изменения" to "Обнародовати измѣненія"),
+            "ru_chronicle" to mapOf("Благодарности" to "Летопись благодарений", "Отмена" to "Отменить указ", "Импортировать" to "Внести в летопись", "Опубликовать изменения" to "Обнародовать летопись")
+        )
+        return maps[language]?.get(value) ?: value
+    }
+
     private fun blend(color: Int, target: Int, amount: Float): Int {
         fun channel(shift: Int) = (((color shr shift) and 255) * (1f - amount) + ((target shr shift) and 255) * amount).toInt().coerceIn(0, 255)
         return Color.rgb(channel(16), channel(8), channel(0))
@@ -106,13 +126,13 @@ class CreditsActivity : Activity() {
         super.onCreate(savedInstanceState)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(TextView(this).apply {
-            text = "Благодарности"; textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            text = localized("Благодарности"); textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(primaryText); setPadding(0, 0, 0, dp(4))
         })
         note = TextView(this).apply { textSize = 12f; setTextColor(secondaryText); setPadding(0, dp(6), 0, dp(12)) }
         root.addView(note)
         copyDiagnosticButton = Button(this).apply {
-            text = "Копировать ошибку загрузки"
+            text = localized("Копировать ошибку загрузки")
             visibility = android.view.View.GONE
             setOnClickListener {
                 val report = currentDiagnostic ?: return@setOnClickListener
@@ -125,7 +145,7 @@ class CreditsActivity : Activity() {
         root.addView(copyDiagnosticButton)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         actions.addView(Button(this).apply {
-            text = "Режим автора / управление списком"
+            text = localized("Режим автора / управление списком")
             setOnClickListener { authorLogin() }
         }.also { styleButton(it, true) })
         root.addView(actions)
@@ -198,18 +218,18 @@ class CreditsActivity : Activity() {
             // sequence is assigned by the publisher; older exported drafts may omit it.
             if (!imported.has("sequence")) imported.put("sequence", 0)
             validateDocument(imported)
-            AlertDialog.Builder(this).setTitle("Импортировать благодарности?")
-                .setMessage("Текущий список будет заменён импортированным. Ничего не публикуется до отдельного нажатия кнопки публикации.")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Импортировать") { _, _ ->
+            AlertDialog.Builder(this).setTitle(localized("Импортировать благодарности?"))
+                .setMessage(localized("Текущий список будет заменён импортированным. Ничего не публикуется до отдельного нажатия кнопки публикации."))
+                .setNegativeButton(localized("Отмена"), null)
+                .setPositiveButton(localized("Импортировать")) { _, _ ->
                     document = imported
                     persistDraft()
                     render()
-                    note.text = "JSON импортирован и сохранён в черновик на устройстве. Нажми «Опубликовать изменения», чтобы отправить его в репозиторий."
+                    note.text = localized("JSON импортирован и сохранён в черновик на устройстве. Нажми «Опубликовать изменения», чтобы отправить его в репозиторий.")
                 }
                 .show()
         } catch (e: Exception) {
-            note.text = "Ошибка импорта JSON: ${e.message ?: "неверный файл"}"
+            note.text = localized("Ошибка импорта JSON: ${e.message ?: ")неверный файл"}"
         }
     }
 
@@ -218,9 +238,9 @@ class CreditsActivity : Activity() {
             validateDocument(document)
             contentResolver.openOutputStream(uri, "wt")?.use { it.write((document.toString(2) + "\n").toByteArray(Charsets.UTF_8)) }
                 ?: throw IllegalStateException("Не удалось сохранить файл")
-            note.text = "Текущий список экспортирован в JSON. Подпись в файл не включается."
+            note.text = localized("Текущий список экспортирован в JSON. Подпись в файл не включается.")
         } catch (e: Exception) {
-            note.text = "Ошибка экспорта JSON: ${e.message ?: "не удалось сохранить файл"}"
+            note.text = localized("Ошибка экспорта JSON: ${e.message ?: ")не удалось сохранить файл"}"
         }
     }
 
@@ -249,13 +269,13 @@ class CreditsActivity : Activity() {
     }
 
     private fun loadList() {
-        note.text = "Загружаем подписанный список…"
+        note.text = localized("Загружаем подписанный список…")
         io.execute {
             var loadError: String? = null
             val loaded = try { CreditsStore.load(this) } catch (e: Exception) { loadError = e.message; null }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (loaded == null) { note.text = "Не удалось загрузить список благодарностей: ${loadError ?: "неизвестная ошибка"}"; return@runOnUiThread }
+                if (loaded == null) { note.text = localized("Не удалось загрузить список благодарностей: ${loadError ?: ")неизвестная ошибка"}"; return@runOnUiThread }
                 // Keep a verified public fallback even if an old local draft is corrupt.
                 publicDocument = JSONObject(loaded.doc.toString())
                 currentDiagnostic = loaded.diagnostic?.let { "Goyda Player — диагностика загрузки списка благодарностей\\nИсточник: ${loaded.source}\\nВерсия списка: ${loaded.sequence}\\nПричина перехода на резервный список: $it" }
@@ -286,18 +306,18 @@ class CreditsActivity : Activity() {
                 text = category.optString("title") + if (category.optBoolean("hidden")) " (скрыта)" else ""
                 textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(paletteAccent); setPadding(0, dp(4), 0, dp(4))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (isAuthor) header.addView(Button(this).apply { text = "⋮"; setOnClickListener { categoryMenu(category) } }.also { styleButton(it) })
+            if (isAuthor) header.addView(Button(this).apply { text = localized("⋮"); setOnClickListener { categoryMenu(category) } }.also { styleButton(it) })
             content.addView(header)
             val people = category.optJSONArray("people") ?: JSONArray()
             for (i in 0 until people.length()) addPerson(people.getJSONObject(i), category, i)
-            if (isAuthor) content.addView(Button(this).apply { text = "+ Добавить участника"; setOnClickListener { editPerson(category, null, -1) } }.also { styleButton(it) })
+            if (isAuthor) content.addView(Button(this).apply { text = localized("+ Добавить участника"); setOnClickListener { editPerson(category, null, -1) } }.also { styleButton(it) })
         }
         if (isAuthor) {
-            content.addView(Button(this).apply { text = "+ Создать категорию"; setOnClickListener { editCategory(null) } }.also { styleButton(it) })
-            content.addView(Button(this).apply { text = "Импортировать JSON"; setOnClickListener { chooseImport() } }.also { styleButton(it) })
-            content.addView(Button(this).apply { text = "Экспортировать JSON"; setOnClickListener { chooseExport() } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = localized("+ Создать категорию"); setOnClickListener { editCategory(null) } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = localized("Импортировать JSON"); setOnClickListener { chooseImport() } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = localized("Экспортировать JSON"); setOnClickListener { chooseExport() } }.also { styleButton(it) })
             content.addView(Button(this).apply { text = if (isPublishing) "Публикуем…" else "Опубликовать изменения"; isEnabled = !isPublishing; setOnClickListener { publish() } }.also { styleButton(it, true) })
-            content.addView(Button(this).apply { text = "Выйти из режима автора"; setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = "Режим автора выключен." } }.also { styleButton(it) })
+            content.addView(Button(this).apply { text = localized("Выйти из режима автора"); setOnClickListener { authorToken = null; isAuthor = false; remoteSha = null; render(); note.text = localized("Режим автора выключен.") } }.also { styleButton(it) })
         }
     }
 
@@ -329,8 +349,8 @@ class CreditsActivity : Activity() {
             })
         }
         if (isAuthor) {
-            block.addView(Button(this).apply { text = "Изменить участника"; setOnClickListener { editPerson(category, person, index) } }.also { styleButton(it) })
-            block.addView(Button(this).apply { text = "Порядок участника"; setOnClickListener { personMenu(category, index) } }.also { styleButton(it) })
+            block.addView(Button(this).apply { text = localized("Изменить участника"); setOnClickListener { editPerson(category, person, index) } }.also { styleButton(it) })
+            block.addView(Button(this).apply { text = localized("Порядок участника"); setOnClickListener { personMenu(category, index) } }.also { styleButton(it) })
         }
         content.addView(block, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); bottomMargin = dp(4) })
     }
@@ -339,7 +359,7 @@ class CreditsActivity : Activity() {
         if (isAuthor) { render(); return }
         // Never open the editor against an empty document while the signed public list is still loading.
         if (publicDocument == null) {
-            note.text = "Сначала дождись загрузки списка благодарностей. Повтори вход через секунду."
+            note.text = localized("Сначала дождись загрузки списка благодарностей. Повтори вход через секунду.")
             return
         }
         val input = EditText(this).apply {
@@ -360,11 +380,11 @@ class CreditsActivity : Activity() {
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(input)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Доступ автора").setMessage("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется.")
-            .setView(panel).setNegativeButton("Отмена", null).setPositiveButton("Проверить") { _, _ ->
+        val dialog = AlertDialog.Builder(this).setTitle(localized("Доступ автора")).setMessage(localized("Вставь GitHub-токен с правом Contents: Read and write для репозитория goyda-plaer. Токен используется только в памяти приложения и не сохраняется."))
+            .setView(panel).setNegativeButton(localized("Отмена"), null).setPositiveButton(localized("Проверить")) { _, _ ->
                 val token = input.text.toString().trim()
                 if (token.isBlank()) return@setPositiveButton
-                note.text = "Проверяем права GitHub…"
+                note.text = localized("Проверяем права GitHub…")
                 io.execute {
                     val result = try { checkAuthor(token) } catch (e: Exception) { e.message ?: "Ошибка GitHub" }
                     runOnUiThread {
@@ -380,7 +400,7 @@ class CreditsActivity : Activity() {
                             }
                             render()
                         }
-                        else note.text = "Нет доступа автора: $result"
+                        else note.text = localized("Нет доступа автора: $result")
                     }
                 }
             }.create()
@@ -418,11 +438,11 @@ class CreditsActivity : Activity() {
     private fun publish() {
         val token = authorToken ?: return authorLogin()
         if (isPublishing) return
-        try { validateDocument(document) } catch (e: Exception) { note.text = "Список не прошёл проверку: ${e.message}"; return }
+        try { validateDocument(document) } catch (e: Exception) { note.text = localized("Список не прошёл проверку: ${e.message}"); return }
         val snapshot = JSONObject(document.toString())
         isPublishing = true
         render()
-        note.text = "Публикуем список…"
+        note.text = localized("Публикуем список…")
         io.execute {
             var publishedSequence = -1
             val result = try {
@@ -451,12 +471,12 @@ class CreditsActivity : Activity() {
                 if (result == "OK") {
                     document.put("sequence", maxOf(document.optInt("sequence", 0), publishedSequence))
                     clearDraft()
-                    note.text = "Список опубликован и подпись проверена (версия $publishedSequence). Обновление доступно всем пользователям."
+                    note.text = localized("Список опубликован и подпись проверена (версия $publishedSequence). Обновление доступно всем пользователям.")
                 } else if (result == "PENDING") {
                     document.put("sequence", maxOf(document.optInt("sequence", 0), publishedSequence))
                     persistDraft()
-                    note.text = "GitHub принял список (версия $publishedSequence), но публичная подпись ещё не появилась. Черновик сохранён на устройстве — он не потерян. Повтори публикацию позже."
-                } else note.text = "Не удалось опубликовать: $result. Черновик сохранён на устройстве."
+                    note.text = localized("GitHub принял список (версия $publishedSequence), но публичная подпись ещё не появилась. Черновик сохранён на устройстве — он не потерян. Повтори публикацию позже.")
+                } else note.text = localized("Не удалось опубликовать: $result. Черновик сохранён на устройстве.")
                 render()
             }
         }
@@ -551,7 +571,7 @@ class CreditsActivity : Activity() {
     private fun persistDraft() {
         if (!isAuthor) return
         val saved = draftPrefs.edit().putString(DRAFT_KEY, document.toString()).commit()
-        if (!saved) note.text = "ВНИМАНИЕ: не удалось сохранить черновик на устройстве."
+        if (!saved) note.text = localized("ВНИМАНИЕ: не удалось сохранить черновик на устройстве.")
     }
 
     private fun restoreDraft(): Boolean {
@@ -602,7 +622,7 @@ class CreditsActivity : Activity() {
                 0 -> editCategory(category)
                 1 -> { category.put("hidden", !category.optBoolean("hidden")); persistDraft(); render() }
                 2, 3 -> if (index >= 0) { val target = (index + if (which == 2) -1 else 1).coerceIn(0, list.lastIndex); val item = list.removeAt(index); list.add(target, item); saveCategories(list) }
-                4 -> AlertDialog.Builder(this).setMessage("Удалить категорию вместе со всеми участниками?").setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
+                4 -> AlertDialog.Builder(this).setMessage(localized("Удалить категорию вместе со всеми участниками?")).setNegativeButton(localized("Отмена"), null).setPositiveButton(localized("Удалить")) { _, _ ->
                     val updated = list.toMutableList()
                     if (index in updated.indices) updated.removeAt(index)
                     saveCategories(updated)
@@ -613,7 +633,7 @@ class CreditsActivity : Activity() {
 
 
     private fun personMenu(category: JSONObject, index: Int) {
-        AlertDialog.Builder(this).setTitle("Порядок участника").setItems(arrayOf("Переместить выше", "Переместить ниже")) { _, which ->
+        AlertDialog.Builder(this).setTitle(localized("Порядок участника")).setItems(arrayOf("Переместить выше", "Переместить ниже")) { _, which ->
             val a = category.optJSONArray("people") ?: JSONArray()
             if (index !in 0 until a.length()) return@setItems
             val target = (index + if (which == 0) -1 else 1).coerceIn(0, a.length() - 1)
@@ -627,7 +647,7 @@ class CreditsActivity : Activity() {
     private fun editCategory(existing: JSONObject?) {
         val field = EditText(this).apply { hint = "Название категории"; setText(existing?.optString("title") ?: "") }
         AlertDialog.Builder(this).setTitle(if (existing == null) "Новая категория" else "Изменить категорию").setView(field)
-            .setNegativeButton("Отмена", null).setPositiveButton("Сохранить") { _, _ ->
+            .setNegativeButton(localized("Отмена"), null).setPositiveButton(localized("Сохранить")) { _, _ ->
                 val title = field.text.toString().trim(); if (title.isBlank()) return@setPositiveButton
                 if (existing == null) { val list = sortedCategories().toMutableList(); list.add(JSONObject().put("id", "category_${System.currentTimeMillis()}").put("title", title).put("hidden", false).put("people", JSONArray())); saveCategories(list) }
                 else { existing.put("title", title); persistDraft(); render() }
@@ -642,10 +662,10 @@ class CreditsActivity : Activity() {
         val noteField = field("Примечание", existing?.optString("note") ?: "")
         val linksField = field("Ссылки: подпись | https://адрес (каждая с новой строки)", existing?.optJSONArray("links")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.joinToString("\n") { it.optString("label") + " | " + it.optString("url") } } ?: "")
         AlertDialog.Builder(this).setTitle(if (existing == null) "Добавить участника" else "Редактировать участника").setView(panel)
-            .setNegativeButton("Отмена", null).setNeutralButton(if (existing == null) "" else "Удалить") { _, _ ->
+            .setNegativeButton(localized("Отмена"), null).setNeutralButton(if (existing == null) "" else "Удалить") { _, _ ->
                 val a = category.optJSONArray("people") ?: JSONArray()
                 val out = JSONArray(); for (i in 0 until a.length()) if (i != index) out.put(a.get(i)); category.put("people", out); persistDraft(); render()
-            }.setPositiveButton("Сохранить") { _, _ ->
+            }.setPositiveButton(localized("Сохранить")) { _, _ ->
                 val n = name.text.toString().trim(); if (n.isBlank()) return@setPositiveButton
                 val links = JSONArray()
                 linksField.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->

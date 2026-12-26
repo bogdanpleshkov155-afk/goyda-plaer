@@ -1061,7 +1061,64 @@ class MainActivity : AppCompatActivity() {
 
     // Фирменные формулировки Goyda: только там, где они не мешают ясности интерфейса.
     // Названия приложения, технических функций и стандартных разделов остаются привычными.
-    private fun goydaText(value: String): String {
+
+    private fun goydaText(value: String): String = translateUi(brandedText(value))
+
+    private fun translateUi(value: String): String {
+        val language = themePrefs.getString("app_language", "ru") ?: "ru"
+        if (language == "ru") return value
+        if (language == "ru_pre1918") {
+            val replacements = listOf(
+                "библиотека" to "библіотека", "история" to "исторія", "приложение" to "приложеніе",
+                "воспроизведение" to "воспроизведеніе", "песни" to "пѣсни", "песня" to "пѣсня",
+                "альбом" to "альбомъ", "трек" to "трекъ", "список" to "списокъ",
+                "плейлист" to "плейлистъ", "выбор" to "выборъ", "поиск" to "поискъ",
+                "экран" to "экранъ", "звук" to "звукъ", "язык" to "языкъ", "цвет" to "цвѣтъ",
+                "отмена" to "отмѣна"
+            )
+            var result = value
+            replacements.forEach { result = result.replace(it.first, it.second, ignoreCase = true) }
+            return result.replace("ё", "е").replace("Ё", "Е")
+        }
+        val archaic = when (language) {
+            "cu" -> mapOf(
+                "Главная" to "Чертогъ пѣсней", "Библиотека" to "Книгохранилище пѣснопѣній",
+                "Избранное" to "Избранныя пѣснопѣнія", "Настройки" to "Устроеніе приложенія",
+                "Плейлисты" to "Сборы пѣснопѣній", "Исполнители" to "Пѣвцы",
+                "Альбомы" to "Собранія пѣснопѣній", "Треки" to "Пѣснопѣнія",
+                "История" to "Лѣтописаніе", "Статистика" to "Счетъ свершеній",
+                "Поиск" to "Исканіе", "Очередь" to "Чреда пѣснопѣній",
+                "Сохранить" to "Сохранити", "Отмена" to "Отложити", "Удалить" to "Изгнати",
+                "Внешний вид" to "Видъ и благолѣпіе", "Язык интерфейса" to "Языкъ сего приложенія",
+                "Обычные названия" to "Простыя наименованія", "Гойда-режим" to "Режимъ веселія"
+            )
+            else -> mapOf(
+                "Главная" to "Град музыкальный", "Библиотека" to "Хранилище песен",
+                "Избранное" to "Избранные напевы", "Настройки" to "Устав приложения",
+                "Плейлисты" to "Сборники напевов", "Исполнители" to "Сказители",
+                "Альбомы" to "Собрания песен", "Треки" to "Напевы",
+                "История" to "Летопись", "Статистика" to "Счёт деяний",
+                "Поиск" to "Розыск", "Очередь" to "Череда напевов",
+                "Сохранить" to "Сберечь", "Отмена" to "Отменить указ", "Удалить" to "Изъять",
+                "Внешний вид" to "Лик приложения", "Язык интерфейса" to "Язык летописца",
+                "Обычные названия" to "Простые наименования"
+            )
+        }
+        if (language == "cu" || language == "ru_chronicle") return archaic[value] ?: value
+
+        val translations = mapOf(
+            "en" to mapOf("Главная" to "Home", "Библиотека" to "Library", "Избранное" to "Favorites", "Плейлисты" to "Playlists", "Исполнители" to "Artists", "Альбомы" to "Albums", "Треки" to "Tracks", "Жанры" to "Genres", "Папки" to "Folders", "Настройки" to "Settings", "Внешний вид" to "Appearance", "Персонализация" to "Personalization", "Режим оформления" to "Theme mode", "Светлая" to "Light", "Тёмная" to "Dark", "Как в системе" to "System default", "Стиль названий интерфейса" to "Interface wording", "Гойда-режим" to "Goyda mode", "Обычные названия" to "Standard labels", "Язык интерфейса" to "App language", "Сохранить" to "Save", "Отмена" to "Cancel", "Применить" to "Apply", "Удалить" to "Delete", "Поиск" to "Search", "Очередь" to "Queue", "История прослушиваний" to "Listening history", "Звук и переходы" to "Audio & transitions", "Сканировать новые песни" to "Scan for new songs", "Случайная песня" to "Random track", "Перемешать" to "Shuffle", "Ничего не воспроизводится" to "Nothing is playing", "Достижения" to "Achievements"),
+            "uk" to mapOf("Главная" to "Головна", "Библиотека" to "Бібліотека", "Избранное" to "Обране", "Плейлисты" to "Плейлисти", "Исполнители" to "Виконавці", "Альбомы" to "Альбоми", "Треки" to "Треки", "Жанры" to "Жанри", "Папки" to "Теки", "Настройки" to "Налаштування", "Внешний вид" to "Зовнішній вигляд", "Персонализация" to "Персоналізація", "Режим оформления" to "Режим оформлення", "Светлая" to "Світла", "Тёмная" to "Темна", "Как в системе" to "Як у системі", "Стиль названий интерфейса" to "Стиль назв інтерфейсу", "Гойда-режим" to "Гойда-режим", "Обычные названия" to "Звичайні назви", "Язык интерфейса" to "Мова інтерфейсу", "Сохранить" to "Зберегти", "Отмена" to "Скасувати", "Применить" to "Застосувати", "Удалить" to "Видалити", "Поиск" to "Пошук", "Очередь" to "Черга", "История прослушиваний" to "Історія прослуховувань", "Звук и переходы" to "Звук і переходи", "Сканировать новые песни" to "Шукати нові пісні", "Случайная песня" to "Випадкова пісня", "Перемешать" to "Перемішати", "Ничего не воспроизводится" to "Нічого не відтворюється", "Достижения" to "Досягнення"),
+            "de" to mapOf("Главная" to "Startseite", "Библиотека" to "Mediathek", "Избранное" to "Favoriten", "Плейлисты" to "Wiedergabelisten", "Исполнители" to "Interpreten", "Альбомы" to "Alben", "Треки" to "Titel", "Жанры" to "Genres", "Папки" to "Ordner", "Настройки" to "Einstellungen", "Внешний вид" to "Darstellung", "Персонализация" to "Personalisierung", "Режим оформления" to "Darstellungsmodus", "Светлая" to "Hell", "Тёмная" to "Dunkel", "Как в системе" to "Wie im System", "Стиль названий интерфейса" to "Bezeichnungen", "Гойда-режим" to "Goyda-Modus", "Обычные названия" to "Standardbezeichnungen", "Язык интерфейса" to "App-Sprache", "Сохранить" to "Speichern", "Отмена" to "Abbrechen", "Применить" to "Anwenden", "Удалить" to "Löschen", "Поиск" to "Suche", "Очередь" to "Warteschlange", "История прослушиваний" to "Wiedergabeverlauf", "Звук и переходы" to "Audio und Übergänge", "Сканировать новые песни" to "Neue Titel suchen", "Случайная песня" to "Zufälliger Titel", "Перемешать" to "Zufallswiedergabe", "Ничего не воспроизводится" to "Keine Wiedergabe", "Достижения" to "Erfolge"),
+            "fr" to mapOf("Главная" to "Accueil", "Библиотека" to "Bibliothèque", "Избранное" to "Favoris", "Плейлисты" to "Listes de lecture", "Исполнители" to "Artistes", "Альбомы" to "Albums", "Треки" to "Titres", "Жанры" to "Genres", "Папки" to "Dossiers", "Настройки" to "Paramètres", "Внешний вид" to "Apparence", "Персонализация" to "Personnalisation", "Режим оформления" to "Thème", "Светлая" to "Clair", "Тёмная" to "Sombre", "Как в системе" to "Selon le système", "Стиль названий интерфейса" to "Style des libellés", "Гойда-режим" to "Mode Goyda", "Обычные названия" to "Libellés classiques", "Язык интерфейса" to "Langue de l’application", "Сохранить" to "Enregistrer", "Отмена" to "Annuler", "Применить" to "Appliquer", "Удалить" to "Supprimer", "Поиск" to "Rechercher", "Очередь" to "File d’attente", "История прослушиваний" to "Historique d’écoute", "Звук и переходы" to "Audio et transitions", "Сканировать новые песни" to "Rechercher de nouveaux titres", "Случайная песня" to "Titre aléatoire", "Перемешать" to "Lecture aléatoire", "Ничего не воспроизводится" to "Aucune lecture en cours", "Достижения" to "Succès"),
+            "es" to mapOf("Главная" to "Inicio", "Библиотека" to "Biblioteca", "Избранное" to "Favoritos", "Плейлисты" to "Listas de reproducción", "Исполнители" to "Artistas", "Альбомы" to "Álbumes", "Треки" to "Pistas", "Жанры" to "Géneros", "Папки" to "Carpetas", "Настройки" to "Ajustes", "Внешний вид" to "Apariencia", "Персонализация" to "Personalización", "Режим оформления" to "Tema", "Светлая" to "Claro", "Тёмная" to "Oscuro", "Как в системе" to "Como el sistema", "Стиль названий интерфейса" to "Estilo de etiquetas", "Гойда-режим" to "Modo Goyda", "Обычные названия" to "Nombres estándar", "Язык интерфейса" to "Idioma de la aplicación", "Сохранить" to "Guardar", "Отмена" to "Cancelar", "Применить" to "Aplicar", "Удалить" to "Eliminar", "Поиск" to "Buscar", "Очередь" to "Cola", "История прослушиваний" to "Historial de escucha", "Звук и переходы" to "Audio y transiciones", "Сканировать новые песни" to "Buscar canciones nuevas", "Случайная песня" to "Pista aleatoria", "Перемешать" to "Aleatorio", "Ничего не воспроизводится" to "No se está reproduciendo nada", "Достижения" to "Logros"),
+            "pl" to mapOf("Главная" to "Strona główna", "Библиотека" to "Biblioteka", "Избранное" to "Ulubione", "Плейлисты" to "Playlisty", "Исполнители" to "Wykonawcy", "Альбомы" to "Albumy", "Треки" to "Utwory", "Жанры" to "Gatunki", "Папки" to "Foldery", "Настройки" to "Ustawienia", "Внешний вид" to "Wygląd", "Персонализация" to "Personalizacja", "Режим оформления" to "Motyw", "Светлая" to "Jasny", "Тёмная" to "Ciemny", "Как в системе" to "Jak w systemie", "Стиль названий интерфейса" to "Styl nazw interfejsu", "Гойда-режим" to "Tryb Goyda", "Обычные названия" to "Standardowe nazwy", "Язык интерфейса" to "Język aplikacji", "Сохранить" to "Zapisz", "Отмена" to "Anuluj", "Применить" to "Zastosuj", "Удалить" to "Usuń", "Поиск" to "Szukaj", "Очередь" to "Kolejka", "История прослушиваний" to "Historia odtwarzania", "Звук и переходы" to "Dźwięk i przejścia", "Сканировать новые песни" to "Szukaj nowych utworów", "Случайная песня" to "Losowy utwór", "Перемешать" to "Losowo", "Ничего не воспроизводится" to "Nic nie jest odtwarzane", "Достижения" to "Osiągnięcia"),
+            "pt-BR" to mapOf("Главная" to "Início", "Библиотека" to "Biblioteca", "Избранное" to "Favoritos", "Плейлисты" to "Playlists", "Исполнители" to "Artistas", "Альбомы" to "Álbuns", "Треки" to "Faixas", "Жанры" to "Gêneros", "Папки" to "Pastas", "Настройки" to "Configurações", "Внешний вид" to "Aparência", "Персонализация" to "Personalização", "Режим оформления" to "Tema", "Светлая" to "Claro", "Тёмная" to "Escuro", "Как в системе" to "Como no sistema", "Стиль названий интерфейса" to "Estilo dos nomes", "Гойда-режим" to "Modo Goyda", "Обычные названия" to "Nomes padrão", "Язык интерфейса" to "Idioma do aplicativo", "Сохранить" to "Salvar", "Отмена" to "Cancelar", "Применить" to "Aplicar", "Удалить" to "Excluir", "Поиск" to "Pesquisar", "Очередь" to "Fila", "История прослушиваний" to "Histórico de reprodução", "Звук и переходы" to "Áudio e transições", "Сканировать новые песни" to "Procurar novas músicas", "Случайная песня" to "Faixa aleatória", "Перемешать" to "Embaralhar", "Ничего не воспроизводится" to "Nada está tocando", "Достижения" to "Conquistas")
+        )
+        return translations[language]?.get(value) ?: value
+    }
+
+    private fun brandedText(value: String): String {
         if ((themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda") != "goyda") return value
         return when (value) {
         "Главная" -> "Штаб-квартира"
@@ -2229,6 +2286,19 @@ class MainActivity : AppCompatActivity() {
                     recreate()
                 }.setNegativeButton("Отмена", null).show()
         }, matchWidth().apply { topMargin = dp(10) })
+        val languageValues = arrayOf("ru", "en", "uk", "de", "fr", "es", "pl", "pt-BR", "ru_pre1918", "cu", "ru_chronicle")
+        val languageNames = arrayOf("Русский", "English", "Українська", "Deutsch", "Français", "Español", "Polski", "Português (Brasil)", "Русский дореформенный", "Церковнославянский (стилиз.)", "Летописный")
+        val currentLanguage = themePrefs.getString("app_language", "ru") ?: "ru"
+        val currentLanguageName = languageNames.getOrElse(languageValues.indexOf(currentLanguage).coerceAtLeast(0)) { "Русский" }
+        body.addView(settingsCard("Язык интерфейса", currentLanguageName, "8 языков и 3 шуточных старинных стиля") {
+            val selectedLanguage = languageValues.indexOf(currentLanguage).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("Язык интерфейса")
+                .setSingleChoiceItems(languageNames, selectedLanguage) { dialog, which ->
+                    themePrefs.edit().putString("app_language", languageValues[which]).apply()
+                    dialog.dismiss()
+                    recreate()
+                }.setNegativeButton("Отмена", null).show()
+        }, matchWidth().apply { topMargin = dp(10) })
         body.addView(settingsCard("Профили оформления", "Сохранение и переключение", "Сохраняй несколько вариантов темы, палитры и настроек главного экрана") {
             showAppearanceProfiles()
         }, matchWidth().apply { topMargin = dp(10) })
@@ -3032,9 +3102,9 @@ class MainActivity : AppCompatActivity() {
         val isPlayer = textValue.contains("ПЛЕЕР")
         val isPlaylist = textValue.contains("ПЛЕЙЛИСТ")
         text = when {
-            isPlayer -> "⌂\nГлавная"
-            isPlaylist -> "☷\nБиблиотека"
-            else -> textValue.lowercase(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+            isPlayer -> "⌂\n${goydaText("Главная")}"
+            isPlaylist -> "☷\n${goydaText("Библиотека")}"
+            else -> goydaText(textValue.lowercase(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) })
         }
         textSize = 12f
         gravity = Gravity.CENTER

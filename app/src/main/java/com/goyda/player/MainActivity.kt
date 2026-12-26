@@ -6124,7 +6124,13 @@ class MainActivity : AppCompatActivity() {
         fun sync() {
             val array = JSONArray()
             values.forEach { array.put(it.toDouble()) }
-            prefs.edit().putString("software_bands", array.toString()).apply()
+            val preampProgress = ((preampDb * 10f) + 150f).toInt().coerceIn(0, 300)
+            prefs.edit()
+                .putString("software_bands", array.toString())
+                .putInt("software_preamp", preampProgress)
+                .putBoolean("software_enabled", enabled)
+                .putString("software_preset", if (values.all { kotlin.math.abs(it) < 0.05f } && kotlin.math.abs(preampDb) < 0.05f) "Ровный" else "Пользовательская настройка")
+                .apply()
             GainAudioProcessor.setEqualizer(enabled, values, preampDb)
         }
         GainAudioProcessor.setEqualizer(enabled, values, preampDb)
@@ -6150,7 +6156,7 @@ class MainActivity : AppCompatActivity() {
         header.addView(toggle)
         card.addView(header)
 
-        val presetName = label("Пользовательская настройка", 14f, COLOR_DARK)
+        val presetName = label(prefs.getString("software_preset", "Пользовательская настройка") ?: "Пользовательская настройка", 14f, COLOR_DARK)
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         presetRow.addView(presetName, LinearLayout.LayoutParams(0, dp(42), 1f))
         var graph: EqualizerCurveView? = null
@@ -6175,6 +6181,7 @@ class MainActivity : AppCompatActivity() {
             onBandChanged = { index, db ->
                 values[index] = db.coerceIn(-15f, 15f)
                 presetName.text = "Пользовательская настройка"
+                prefs.edit().putString("software_preset", "Пользовательская настройка").apply()
                 if (!toggle.isChecked) toggle.isChecked = true
                 sync()
             }
@@ -6200,8 +6207,7 @@ class MainActivity : AppCompatActivity() {
                     preampDb = (value - 150) / 10f
                     preampValue.text = String.format(Locale.US, "%+.1f dB", preampDb)
                     if (fromUser) {
-                        prefs.edit().putInt("software_preamp", value).apply()
-                        GainAudioProcessor.setEqualizer(enabled, values, preampDb)
+                        sync()
                     }
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -6226,7 +6232,7 @@ class MainActivity : AppCompatActivity() {
                             values.forEach { array.put(it.toDouble()) }
                             obj.put("bandsDb", array)
                             obj.put("preampDb", preampDb.toDouble())
-                            prefs.edit().putString("custom20_$name", obj.toString()).apply()
+                            prefs.edit().putString("custom20_$name", obj.toString()).putString("software_preset", name).apply()
                             presetName.text = name
                         }
                     }.setNegativeButton("Отмена", null).show()
@@ -6242,6 +6248,7 @@ class MainActivity : AppCompatActivity() {
                 seek.progress = 150
                 presetName.text = "Ровный"
                 if (!toggle.isChecked) toggle.isChecked = true
+                prefs.edit().putInt("software_preamp", 150).putBoolean("software_enabled", true).putString("software_preset", "Ровный").apply()
                 sync()
             }
         }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })

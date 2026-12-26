@@ -3255,27 +3255,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * В текстовой сортировке сначала идут названия, начинающиеся с букв,
-     * затем с цифр и в конце — со спецсимволов. Это не меняет выбранное
-     * основное поле сортировки и не позволяет символам вытеснять обычные названия.
+     * Сравнение текстовых полей без искусственного приоритета букв,
+     * цифр или спецсимволов. Порядок задаётся только выбранным полем и направлением.
      */
-    private fun textSortGroup(value: String): Int {
-        val first = value.trimStart().firstOrNull() ?: return 3
-        return when {
-            first.isLetter() -> 0
-            first.isDigit() -> 1
-            else -> 2
-        }
-    }
-
-    private fun compareLibraryText(left: String, right: String): Int {
-        // Приоритет групп не меняется даже при выборе обратного порядка:
-        // буквы всегда выше цифр, цифры выше спецсимволов.
-        val groupComparison = textSortGroup(left).compareTo(textSortGroup(right))
-        if (groupComparison != 0) return groupComparison
-        val textComparison = left.trim().compareTo(right.trim(), ignoreCase = true)
-        return if (sortDescending) -textComparison else textComparison
-    }
+    private fun compareLibraryText(left: String, right: String): Int =
+        left.trim().compareTo(right.trim(), ignoreCase = true)
 
     private fun sortedTracks(source: List<Track>): List<Track> {
         val comparator: Comparator<Track> = when (sortField) {

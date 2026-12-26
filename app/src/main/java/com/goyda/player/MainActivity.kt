@@ -3191,12 +3191,12 @@ class MainActivity : AppCompatActivity() {
                 holder.playing.visibility = if (selected) View.VISIBLE else View.GONE
 
                 holder.root.setOnClickListener {
-                    if (activeCustomPlaylistName != null || activeAutoPlaylistName != null) {
-                        playPlaylistTrack(track)
-                    } else if (showingBookmarks && (bookmarkMarks[trackKey]?.size ?: 0) > 1) {
+                    if (showingBookmarks && (bookmarkMarks[trackKey]?.size ?: 0) > 1) {
                         showTrackBookmarks(track)
                     } else {
-                        playTrackList(currentTrackPlaybackSource, track)
+                        // Start playback from the exact list order currently shown on screen.
+                        // This makes Next/Previous follow the selected sort and active filters.
+                        playTrackList(visibleTrackItems.toList(), track)
                         if (showingBookmarks) controller?.seekTo(bookmarkPositions[trackKey] ?: 0L)
                     }
                 }

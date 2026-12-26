@@ -229,7 +229,7 @@ class CreditsActivity : Activity() {
                 }
                 .show()
         } catch (e: Exception) {
-            note.text = localized("Ошибка импорта JSON: ${e.message ?: ")неверный файл"}"
+            note.text = localized("Ошибка импорта JSON: ${e.message ?: "неверный файл"}")
         }
     }
 
@@ -240,7 +240,7 @@ class CreditsActivity : Activity() {
                 ?: throw IllegalStateException("Не удалось сохранить файл")
             note.text = localized("Текущий список экспортирован в JSON. Подпись в файл не включается.")
         } catch (e: Exception) {
-            note.text = localized("Ошибка экспорта JSON: ${e.message ?: ")не удалось сохранить файл"}"
+            note.text = localized("Ошибка экспорта JSON: ${e.message ?: "не удалось сохранить файл"}")
         }
     }
 
@@ -275,7 +275,7 @@ class CreditsActivity : Activity() {
             val loaded = try { CreditsStore.load(this) } catch (e: Exception) { loadError = e.message; null }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (loaded == null) { note.text = localized("Не удалось загрузить список благодарностей: ${loadError ?: ")неизвестная ошибка"}"; return@runOnUiThread }
+                if (loaded == null) { note.text = localized("Не удалось загрузить список благодарностей: ${loadError ?: "неизвестная ошибка"}"); return@runOnUiThread }
                 // Keep a verified public fallback even if an old local draft is corrupt.
                 publicDocument = JSONObject(loaded.doc.toString())
                 currentDiagnostic = loaded.diagnostic?.let { "Goyda Player — диагностика загрузки списка благодарностей\\nИсточник: ${loaded.source}\\nВерсия списка: ${loaded.sequence}\\nПричина перехода на резервный список: $it" }

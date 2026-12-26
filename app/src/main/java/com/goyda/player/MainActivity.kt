@@ -6321,40 +6321,60 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showEqPresetMenu(anchor: View, eq: android.media.audiofx.Equalizer, bands: Int, range: ShortArray, title: TextView, graph: EqualizerCurveView?) {
+    private fun showEqPresetMenu(
+        anchor: View,
+        eq: android.media.audiofx.Equalizer,
+        bands: Int,
+        range: ShortArray,
+        title: TextView,
+        graph: EqualizerCurveView?,
+        sliders: List<SeekBar>,
+        valueViews: List<TextView>
+    ) {
         val presets = listOf(
-            "Ровный" to intArrayOf(0, 0, 0, 0, 0), "Full Bass" to intArrayOf(9, 7, 2, 0, 0),
-            "Deep Bass" to intArrayOf(8, 6, 1, 0, 0), "Bass Boost" to intArrayOf(7, 5, 0, 0, 1),
-            "Jazz" to intArrayOf(4, 2, -2, 3, 5), "Rock" to intArrayOf(5, 3, -1, 3, 5),
-            "Metal" to intArrayOf(7, 4, 0, 4, 7), "Pop" to intArrayOf(-1, 2, 5, 3, 0),
-            "Hip-Hop" to intArrayOf(8, 5, 1, 3, 4), "Classical" to intArrayOf(4, 2, -2, 2, 4),
-            "Vocal" to intArrayOf(-3, 0, 5, 6, 3), "Electronic" to intArrayOf(7, 4, 0, 3, 7)
+            "Ровный" to intArrayOf(0, 0, 0, 0, 0),
+            "Больше баса" to intArrayOf(7, 5, 2, 0, 0),
+            "Глубокий бас" to intArrayOf(9, 7, 2, -1, -2),
+            "Рок" to intArrayOf(5, 3, -1, 3, 5),
+            "Метал" to intArrayOf(6, 3, -2, 4, 7),
+            "Поп" to intArrayOf(-1, 2, 5, 3, 0),
+            "Хип-хоп" to intArrayOf(8, 5, 1, 3, 4),
+            "Классика" to intArrayOf(4, 2, -2, 2, 4),
+            "Вокал" to intArrayOf(-3, 0, 5, 6, 3),
+            "Электроника" to intArrayOf(7, 4, 0, 3, 7)
         )
+        val prefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
+        fun applyLevels(levels: IntArray, name: String) {
+            val actual = IntArray(bands) { index -> levels.getOrElse(index) { 0 }.coerceIn(range[0].toInt(), range[1].toInt()) }
+            actual.forEachIndexed { index, level ->
+                eq.setBandLevel(index.toShort(), level.toShort())
+                graph?.updateBand(index, level / 100f)
+                if (index < sliders.size) sliders[index].progress = (level - range[0].toInt()).coerceIn(0, sliders[index].max)
+                if (index < valueViews.size) valueViews[index].text = String.format(Locale.US, "%+.1f dB", level / 100f)
+            }
+            title.text = name
+            prefs.edit().putString("active_levels", JSONArray().apply { actual.forEach { put(it) } }.toString())
+                .putString("active_preset_name", name).apply()
+        }
         PopupMenu(this, anchor).apply {
-            presets.forEach { (name, values) -> menu.add(name).setOnMenuItemClickListener {
-                for (i in 0 until bands) {
-                    val point = if (bands <= 1) 2f else i.toFloat() * 4f / (bands - 1)
-                    val left = point.toInt().coerceIn(0, 4)
-                    val right = (left + 1).coerceAtMost(4)
-                    val db = values[left] + (values[right] - values[left]) * (point - left)
-                    val level = (db * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                    eq.setBandLevel(i.toShort(), level)
+            presets.forEach { (name, values) ->
+                menu.add(name).setOnMenuItemClickListener {
+                    val expanded = IntArray(bands) { index ->
+                        val point = if (bands <= 1) 2f else index.toFloat() * 4f / (bands - 1)
+                        val left = point.toInt().coerceIn(0, 4)
+                        val right = (left + 1).coerceAtMost(4)
+                        ((values[left] + (values[right] - values[left]) * (point - left)) * 100f).toInt()
+                    }
+                    applyLevels(expanded, name)
+                    true
                 }
-                for (i in 0 until bands) graph?.updateBand(i, eq.getBandLevel(i.toShort()) / 100f)
-                title.text = name
-                true
-            } }
-            val customPrefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
-            customPrefs.all.filterKeys { it.startsWith("custom_") }.forEach { (key, raw) ->
+            }
+            prefs.all.filterKeys { it.startsWith("custom_") }.forEach { (key, raw) ->
                 menu.add(key.removePrefix("custom_")).setOnMenuItemClickListener {
                     try {
                         val saved = JSONArray(raw as String)
-                        for (i in 0 until minOf(bands, saved.length())) {
-                            val level = saved.getInt(i).coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                            eq.setBandLevel(i.toShort(), level)
-                            graph?.updateBand(i, level / 100f)
-                        }
-                        title.text = key.removePrefix("custom_")
+                        val levels = IntArray(bands) { index -> saved.optInt(index, 0) }
+                        applyLevels(levels, key.removePrefix("custom_"))
                     } catch (_: Exception) { }
                     true
                 }

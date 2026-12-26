@@ -3252,24 +3252,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun compareLibraryText(left: String, right: String): Int {
+        // Приоритет групп не меняется даже при выборе обратного порядка:
+        // буквы всегда выше цифр, цифры выше спецсимволов.
+        val groupComparison = textSortGroup(left).compareTo(textSortGroup(right))
+        if (groupComparison != 0) return groupComparison
+        val textComparison = left.trim().compareTo(right.trim(), ignoreCase = true)
+        return if (sortDescending) -textComparison else textComparison
+    }
+
     private fun sortedTracks(source: List<Track>): List<Track> {
-        val comparator = when (sortField) {
-            "artist" -> compareBy<Track> { textSortGroup(it.artist) }
-                .thenBy { it.artist.trim().lowercase(Locale.ROOT) }
-                .thenBy { textSortGroup(it.title) }
-                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
-            "album" -> compareBy<Track> { textSortGroup(it.album) }
-                .thenBy { it.album.trim().lowercase(Locale.ROOT) }
-                .thenBy { textSortGroup(it.title) }
-                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
+        val comparator: Comparator<Track> = when (sortField) {
+            "artist" -> Comparator { left, right ->
+                compareLibraryText(left.artist, right.artist).takeIf { it != 0 }
+                    ?: compareLibraryText(left.title, right.title)
+            }
+            "album" -> Comparator { left, right ->
+                compareLibraryText(left.album, right.album).takeIf { it != 0 }
+                    ?: compareLibraryText(left.title, right.title)
+            }
             "dateAdded" -> compareBy<Track> { it.dateAdded }
             "dateModified" -> compareBy<Track> { it.dateModified }
             "duration" -> compareBy<Track> { it.durationMs }
             "year" -> compareBy<Track> { it.year }
-            else -> compareBy<Track> { textSortGroup(it.title) }
-                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
+            else -> Comparator { left, right -> compareLibraryText(left.title, right.title) }
         }
-        return if (sortDescending) source.sortedWith(comparator.reversed()) else source.sortedWith(comparator)
+        val textSort = sortField == "title" || sortField == "artist" || sortField == "album"
+        return if (textSort) {
+            source.sortedWith(comparator)
+        } else if (sortDescending) {
+            source.sortedWith(comparator.reversed())
+        } else {
+            source.sortedWith(comparator)
+        }
     }
 
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(52), 1f)

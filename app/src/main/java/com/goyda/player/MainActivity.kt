@@ -262,8 +262,9 @@ class MainActivity : AppCompatActivity() {
     private var goydaLogoTapCount = 0
     private var goydaLogoTapWindowStartedAt = 0L
     private var requestedDrawerIndex = 3
-    private var sortField = "title"
-    private var sortDescending = false
+    // По умолчанию новые добавленные песни находятся в начале библиотеки.
+    private var sortField = "dateAdded"
+    private var sortDescending = true
     private var activeArtistFilter: String? = null
     private var displayedTracksOverride: List<Track>? = null
     private var showingBookmarks = false
@@ -3237,15 +3238,36 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * В текстовой сортировке сначала идут названия, начинающиеся с букв,
+     * затем с цифр и в конце — со спецсимволов. Это не меняет выбранное
+     * основное поле сортировки и не позволяет символам вытеснять обычные названия.
+     */
+    private fun textSortGroup(value: String): Int {
+        val first = value.trimStart().firstOrNull() ?: return 3
+        return when {
+            first.isLetter() -> 0
+            first.isDigit() -> 1
+            else -> 2
+        }
+    }
+
     private fun sortedTracks(source: List<Track>): List<Track> {
         val comparator = when (sortField) {
-            "artist" -> compareBy<Track> { it.artist.lowercase(Locale.getDefault()) }.thenBy { it.title.lowercase(Locale.getDefault()) }
-            "album" -> compareBy<Track> { it.album.lowercase(Locale.getDefault()) }.thenBy { it.title.lowercase(Locale.getDefault()) }
+            "artist" -> compareBy<Track> { textSortGroup(it.artist) }
+                .thenBy { it.artist.trim().lowercase(Locale.ROOT) }
+                .thenBy { textSortGroup(it.title) }
+                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
+            "album" -> compareBy<Track> { textSortGroup(it.album) }
+                .thenBy { it.album.trim().lowercase(Locale.ROOT) }
+                .thenBy { textSortGroup(it.title) }
+                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
             "dateAdded" -> compareBy<Track> { it.dateAdded }
             "dateModified" -> compareBy<Track> { it.dateModified }
             "duration" -> compareBy<Track> { it.durationMs }
             "year" -> compareBy<Track> { it.year }
-            else -> compareBy<Track> { it.title.lowercase(Locale.getDefault()) }
+            else -> compareBy<Track> { textSortGroup(it.title) }
+                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
         }
         return if (sortDescending) source.sortedWith(comparator.reversed()) else source.sortedWith(comparator)
     }

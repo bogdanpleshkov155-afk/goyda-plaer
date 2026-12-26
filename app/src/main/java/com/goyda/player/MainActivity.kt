@@ -3000,8 +3000,9 @@ class MainActivity : AppCompatActivity() {
         }
         body.addView(lyricsButton, matchWidth())
 
-        playerEqualizerPanel = buildPlayerEqualizerPanel()
-        body.addView(playerEqualizerPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
+        val equalizerPanel = buildPlayerEqualizerPanel()
+        playerEqualizerPanel = equalizerPanel
+        body.addView(equalizerPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
 
         val bottomInfo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         status = label("Готов к разгону", 12f, COLOR_MUTED)
@@ -6114,7 +6115,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEqualizer() {
-        if (currentScreen != SCREEN_PLAYER || playerEqualizerPanel == null) showPlayerScreen()
+        showPlayerScreen()
         setActiveDrawerItem(0)
         val panel = playerEqualizerPanel ?: return
         playerScreenScroll?.post { playerScreenScroll?.smoothScrollTo(0, panel.top) }
@@ -6186,7 +6187,7 @@ class MainActivity : AppCompatActivity() {
             presetRow.addView(Button(this).apply {
                 text = "Профили ▾"
                 isAllCaps = false
-                setOnClickListener { showEqPresetMenu(this, eq, bands, range, presetTitle, graphRef, bandSliders, bandValueViews) }
+                setOnClickListener { showEqPresetMenu(this, eq, bands, range, presetTitle, graphRef, bandSliders, bandValueViews, levels) }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
             card.addView(presetRow)
 
@@ -6315,7 +6316,7 @@ class MainActivity : AppCompatActivity() {
             else prefs.edit().putBoolean("enabled", eq.enabled).apply()
             return card
         } catch (e: Exception) {
-            card.addView(header)
+            if (header.parent == null) card.addView(header)
             card.addView(label("Эквалайзер недоступен: " + (e.localizedMessage ?: e.javaClass.simpleName), 12f, COLOR_MUTED))
             return card
         }
@@ -6329,7 +6330,8 @@ class MainActivity : AppCompatActivity() {
         title: TextView,
         graph: EqualizerCurveView?,
         sliders: List<SeekBar>,
-        valueViews: List<TextView>
+        valueViews: List<TextView>,
+        levelsState: IntArray
     ) {
         val presets = listOf(
             "Ровный" to intArrayOf(0, 0, 0, 0, 0),
@@ -6347,6 +6349,7 @@ class MainActivity : AppCompatActivity() {
         fun applyLevels(levels: IntArray, name: String) {
             val actual = IntArray(bands) { index -> levels.getOrElse(index) { 0 }.coerceIn(range[0].toInt(), range[1].toInt()) }
             actual.forEachIndexed { index, level ->
+                levelsState[index] = level
                 eq.setBandLevel(index.toShort(), level.toShort())
                 graph?.updateBand(index, level / 100f)
                 if (index < sliders.size) sliders[index].progress = (level - range[0].toInt()).coerceIn(0, sliders[index].max)

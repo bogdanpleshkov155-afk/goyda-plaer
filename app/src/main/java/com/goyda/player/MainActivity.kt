@@ -2218,7 +2218,7 @@ class MainActivity : AppCompatActivity() {
         val rows = keys.mapIndexed { index, key -> "${index + 1}. ${labels[key]}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle(goydaText("Порядок кнопок плеера")).setItems(rows) { _, selected ->
             val actions = arrayOf("Переместить выше", "Переместить ниже")
-            AlertDialog.Builder(this).setTitle(labels[keys[selected]] ?: "Кнопка").setItems(actions) { _, direction ->
+            AlertDialog.Builder(this).setTitle(labels[keys[selected]] ?: "Кнопка").setItems(actions.map { goydaText(it) }.toTypedArray()) { _, direction ->
                 val target = if (direction == 0) selected - 1 else selected + 1
                 if (target in keys.indices) { val item = keys.removeAt(selected); keys.add(target, item); homePrefs.edit().putString("player_controls_order", keys.joinToString(",")).apply() }
                 showPlayerControlsSettings()
@@ -3389,7 +3389,7 @@ class MainActivity : AppCompatActivity() {
             activeName != null -> arrayOf("Гойда-микс", "Повтор плейлиста", "Добавить песни", "Переименовать подборку", "Удалить плейлист", "Массовое редактирование тегов")
             else -> arrayOf("Гойда-микс", "Повтор плейлиста", "Сканировать новые песни", "Информация о песне", "Массовое редактирование тегов")
         }
-        AlertDialog.Builder(this).setItems(options) { _, which ->
+        AlertDialog.Builder(this).setItems(options.map { goydaText(it) }.toTypedArray()) { _, which ->
             when (which) {
                 0 -> toggleShuffleMode()
                 1 -> {
@@ -4388,7 +4388,7 @@ class MainActivity : AppCompatActivity() {
         profiles.keys().forEach { names.add(it) }
         val actions = arrayOf("Сохранить текущий профиль", "Загрузить профиль", "Удалить профиль", "Экспортировать все профили", "Импортировать профили")
         AlertDialog.Builder(this).setTitle(goydaText("Профили оформления"))
-            .setItems(actions) { _, action ->
+            .setItems(actions.map { goydaText(it) }.toTypedArray()) { _, action ->
                 when (action) {
                     0 -> {
                         val input = EditText(this).apply { hint = "Например, Ночная фиолетовая"; setSingleLine(true) }
@@ -6546,7 +6546,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun addDialogButton(parent: LinearLayout, textValue: String, action: () -> Unit) {
         val button = styleGoydaButton(Button(this), true).apply {
-            text = textValue
+            text = goydaText(textValue)
             setOnClickListener { action() }
         }
         parent.addView(button, matchWidth())
@@ -6565,7 +6565,7 @@ class MainActivity : AppCompatActivity() {
         val title = item?.mediaMetadata?.title?.toString() ?: "Ничего не воспроизводится"
         val artist = item?.mediaMetadata?.artist?.toString().orEmpty()
         nowPlaying.text = title
-        if (::artistPlaying.isInitialized) artistPlaying.text = artist.ifBlank { "Выбери песню из плейлиста" }
+        if (::artistPlaying.isInitialized) artistPlaying.text = artist.ifBlank { goydaText("Выбери песню из плейлиста") }
         if (::trackSubline.isInitialized) trackSubline.text = item?.mediaMetadata?.albumTitle?.toString().orEmpty()
         if (::playPauseButton.isInitialized) playPauseButton.text = if (player?.isPlaying == true) "Ⅱ" else "▶"
         val uri = item?.localConfiguration?.uri
@@ -6650,8 +6650,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showStartupError(error: Exception) {
         val message = "Не удалось запустить Goyda Player: ${error.localizedMessage ?: error.javaClass.simpleName}"
-        if (::status.isInitialized) status.text = message else setContentView(TextView(this).apply {
-            text = "$message\n\nЗакрой приложение и попробуй открыть его снова. Если ошибка повторится, сообщи этот текст разработчику."
+        if (::status.isInitialized) status.text = goydaText(message) else setContentView(TextView(this).apply {
+            text = goydaText("$message\n\nЗакрой приложение и попробуй открыть его снова. Если ошибка повторится, сообщи этот текст разработчику.")
             textSize = 16f
             setPadding(dp(24), dp(32), dp(24), dp(24))
         })

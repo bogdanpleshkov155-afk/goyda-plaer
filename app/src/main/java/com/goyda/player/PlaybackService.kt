@@ -94,6 +94,8 @@ class PlaybackService : MediaLibraryService() {
         hasAudioFocus = false
     }
 
+    private var lastDecoderRecoveryUri: String? = null
+
     private fun recordPlaybackDiagnostic(event: String, player: Player, error: Throwable? = null) {
         val state = when (player.playbackState) {
             Player.STATE_IDLE -> "IDLE"
@@ -109,9 +111,19 @@ class PlaybackService : MediaLibraryService() {
                     current.javaClass.simpleName + ": " + (current.localizedMessage ?: current.message.orEmpty())
                 }
         }
+        val item = player.currentMediaItem
+        val formats = runCatching {
+            player.currentTracks.groups.mapNotNull { group ->
+                if (group.length <= 0) null else {
+                    val format = group.mediaTrackGroup.getFormat(0)
+                    "${format.sampleMimeType ?: "?"}/${format.codecs ?: "?"}/${format.sampleRate}Hz/${format.channelCount}ch"
+                }
+            }.joinToString(",")
+        }.getOrDefault("unavailable")
         val snapshot = "event=$event; state=$state; playWhenReady=${player.playWhenReady}; " +
             "suppression=${player.playbackSuppressionReason}; items=${player.mediaItemCount}; " +
-            "index=${player.currentMediaItemIndex}; uri=${player.currentMediaItem?.localConfiguration?.uri}" +
+            "index=${player.currentMediaItemIndex}; title=${item?.mediaMetadata?.title}; " +
+            "artist=${item?.mediaMetadata?.artist}; uri=${item?.localConfiguration?.uri}; formats=$formats" +
             (cause?.let { "; cause=$it" } ?: "")
         val prefs = getSharedPreferences("playback_debug", MODE_PRIVATE)
         val edit = prefs.edit()
@@ -127,6 +139,45 @@ class PlaybackService : MediaLibraryService() {
         } else {
             android.util.Log.i("GoydaPlaybackService", snapshot)
         }
+    }
+
+    /**
+     * A single bounded retry can recreate a failed MediaCodec instance after a runtime decode error.
+     * It deliberately does not skip the track or loop forever if the same decoder fails again.
+     */
+    private fun recoverFromDecoderFailure(player: ExoPlayer, error: androidx.media3.common.PlaybackException) {
+        if (error.errorCode != androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED) return
+        val item = player.currentMediaItem ?: return
+        val uri = item.localConfiguration?.uri?.toString() ?: return
+        if (lastDecoderRecoveryUri == uri) {
+            recordPlaybackDiagnostic("decoderRecoveryAlreadyAttempted", player, error)
+            return
+        }
+        lastDecoderRecoveryUri = uri
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val shouldResume = player.playWhenReady
+        recordPlaybackDiagnostic("decoderRecoveryScheduled(position=$position)", player, error)
+        crossfadePlayer?.pause()
+        crossfadePlayer?.clearMediaItems()
+        crossfadePlayer?.volume = 0f
+        crossfadeStarted = false
+        crossfadePlaybackStarted = false
+        crossfadeTargetIndex = C.INDEX_UNSET
+        handoffPending = false
+        handler.postDelayed({
+            if (transitionPlayer !== player ||
+                player.currentMediaItem?.localConfiguration?.uri?.toString() != uri
+            ) return@postDelayed
+            runCatching {
+                player.prepare()
+                player.seekTo(index, position)
+                if (shouldResume) player.play() else player.pause()
+                recordPlaybackDiagnostic("decoderRecoveryRetried(position=$position)", player)
+            }.onFailure { retryError ->
+                recordPlaybackDiagnostic("decoderRecoveryFailed", player, retryError)
+            }
+        }, 350L)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -221,6 +272,11 @@ class PlaybackService : MediaLibraryService() {
 
     private fun gainRenderersFactory(processor: GainAudioProcessor): DefaultRenderersFactory =
         object : DefaultRenderersFactory(this) {
+            init {
+                // Use another available decoder if the preferred decoder cannot be initialized.
+                setEnableDecoderFallback(true)
+            }
+
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
@@ -457,6 +513,8 @@ class PlaybackService : MediaLibraryService() {
         transitionMs = if (prefs.getBoolean("crossfade_enabled", false)) prefs.getInt("crossfade_seconds", 4).coerceIn(1, 12) * 1000L else 0L
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val newUri = mediaItem?.localConfiguration?.uri?.toString()
+                if (newUri != lastDecoderRecoveryUri) lastDecoderRecoveryUri = null
                 sendWidgetUpdate(player)
                 val secondary = crossfadePlayer
                 if (handoffPending) {
@@ -513,7 +571,8 @@ class PlaybackService : MediaLibraryService() {
                 sendWidgetUpdate(player)
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                recordPlaybackDiagnostic("onPlayerError(${error.errorCodeName})", player, error)
+                recordPlaybackDiagnostic("onPlayerError(code=${error.errorCode}, name=${error.errorCodeName})", player, error)
+                recoverFromDecoderFailure(player, error)
             }
         })
         val transitionTick = object : Runnable {

@@ -6167,13 +6167,14 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, dp(4), 0, dp(4))
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
+            var preampControl: SeekBar? = null
             val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             presetRow.addView(presetLabel, LinearLayout.LayoutParams(0, dp(42), 1f))
             var graphRef: EqualizerCurveView? = null
             presetRow.addView(Button(this).apply {
                 text = "Пресеты ▾"
                 isAllCaps = false
-                setOnClickListener { showAimpStylePresetMenu(this, eq, bands, range, values, presetLabel, graphRef, prefs) }
+                setOnClickListener { showAimpStylePresetMenu(this, eq, bands, range, values, presetLabel, graphRef, prefs, preampControl, loudness) }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
             card.addView(presetRow)
 
@@ -6223,6 +6224,7 @@ class MainActivity : AppCompatActivity() {
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
             }
+            preampControl = preamp
             card.addView(preamp, matchWidth())
 
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -6279,7 +6281,9 @@ class MainActivity : AppCompatActivity() {
         currentValues: FloatArray,
         title: TextView,
         graph: EqualizerCurveView?,
-        prefs: android.content.SharedPreferences
+        prefs: android.content.SharedPreferences,
+        preamp: SeekBar?,
+        loudness: android.media.audiofx.LoudnessEnhancer
     ) {
         val presets = listOf(
             "Ровный" to floatArrayOf(0f,0f,0f,0f,0f,0f,0f,0f,0f,0f),
@@ -6332,7 +6336,13 @@ class MainActivity : AppCompatActivity() {
                             currentValues[i] = level / 100f
                             graph?.updateBand(i, currentValues[i])
                         }
-                        if (savedPreamp != null) prefs.edit().putInt("preamp", savedPreamp.coerceIn(0, 300)).apply()
+                        if (savedPreamp != null) {
+                            val clampedPreamp = savedPreamp.coerceIn(0, 300)
+                            prefs.edit().putInt("preamp", clampedPreamp).apply()
+                            preamp?.progress = clampedPreamp
+                            loudness.setTargetGain((clampedPreamp - 150) * 10)
+                            loudness.enabled = clampedPreamp != 150
+                        }
                         title.text = key.removePrefix("custom_")
                         eq.enabled = true
                     }

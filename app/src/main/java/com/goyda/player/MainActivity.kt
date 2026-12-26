@@ -1066,8 +1066,10 @@ class MainActivity : AppCompatActivity() {
         val language = themePrefs.getString("app_language", "ru") ?: "ru"
         val goydaMode = (themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda") == "goyda"
         if (language == "ru") return if (goydaMode) brandedText(value) else value
-        val source = if (goydaMode) brandedText(value) else value
-        val translated = translateUi(source)
+        if (language == "ru_pre1918" || language == "cu" || language == "ru_chronicle") {
+            return translateUi(if (goydaMode) brandedText(value) else value)
+        }
+        val translated = translateUi(value)
         if (!goydaMode) return translated
         val localizedBrand = when (language) {
             "en" -> mapOf("Home" to "Goyda HQ", "Favorites" to "Gold stash", "Artists" to "Stage legends", "Albums" to "Vibe collections", "Tracks" to "All the Goyda", "Queue" to "Up next", "Listening history" to "Goyda chronicles", "Playback statistics" to "Goyda stats", "Appearance" to "Goyda style", "Create playlist" to "Build a Goyda mix", "Scan for new songs" to "Find fresh Goyda", "Random track" to "Goyda of the day")

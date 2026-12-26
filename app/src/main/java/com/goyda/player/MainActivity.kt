@@ -6124,227 +6124,200 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildPlayerEqualizerPanel(): View {
         val prefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
+        val bands = GainAudioProcessor.EQ_BAND_COUNT
+        val frequencies = GainAudioProcessor.BAND_FREQUENCIES_HZ
+        val values = FloatArray(bands)
+        runCatching {
+            val raw = prefs.getString("software_bands", null)
+            if (!raw.isNullOrBlank()) {
+                val array = JSONArray(raw)
+                for (i in 0 until minOf(bands, array.length())) values[i] = array.getDouble(i).toFloat().coerceIn(-15f, 15f)
+            }
+        }
+        var enabled = prefs.getBoolean("software_enabled", false)
+        var preampDb = (prefs.getInt("software_preamp", 150) - 150) / 10f
+        fun sync() {
+            val array = JSONArray()
+            values.forEach { array.put(it.toDouble()) }
+            prefs.edit().putString("software_bands", array.toString()).apply()
+            GainAudioProcessor.setEqualizer(enabled, values, preampDb)
+        }
+        GainAudioProcessor.setEqualizer(enabled, values, preampDb)
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = goydaPanel(COLOR_TOOLBAR, 24)
             elevation = dp(2).toFloat()
         }
-        val sessionId = PlaybackService.audioSessionId
-        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleRow.addView(label("Эквалайзер", 18f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        if (sessionId <= 0) {
-            titleRow.addView(label("ОЖИДАЕТ ЗАПУСКА", 10f, COLOR_MUTED))
-            card.addView(titleRow)
-            card.addView(label("Запусти песню — тогда здесь появятся полосы частот и пресеты.", 13f, COLOR_MUTED).apply {
-                setPadding(0, dp(6), 0, dp(8))
-            })
-            card.addView(Button(this).apply {
-                text = "Обновить эквалайзер"
-                isAllCaps = false
-                setOnClickListener { showPlayerScreen() }
-            }, matchWidth())
-            return card
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("20-ПОЛОСНЫЙ ЭКВАЛАЙЗЕР", 16f, COLOR_DARK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        val toggle = Switch(this).apply {
+            isChecked = enabled
+            setOnCheckedChangeListener { _, checked ->
+                enabled = checked
+                prefs.edit().putBoolean("software_enabled", checked).apply()
+                GainAudioProcessor.setEqualizer(enabled, values, preampDb)
+            }
         }
+        header.addView(toggle)
+        card.addView(header)
 
-        try {
-            val eq = AudioEqualizer.get(sessionId)
-            val bands = eq.numberOfBands.toInt()
-            val range = eq.bandLevelRange
-            val minDb = range[0] / 100f
-            val maxDb = range[1] / 100f
-            val frequencies = IntArray(bands) { eq.getCenterFreq(it.toShort()).coerceAtLeast(1) / 1000 }
-            val values = FloatArray(bands) { eq.getBandLevel(it.toShort()) / 100f }
-            val loudness = AudioEqualizer.loudnessEnhancer(sessionId)
-            val enabledSwitch = Switch(this).apply {
-                isChecked = eq.enabled
-                setOnCheckedChangeListener { _, checked -> eq.enabled = checked }
-            }
-            titleRow.addView(enabledSwitch)
-            card.addView(titleRow)
-
-            val presetLabel = label("Пользовательская настройка", 14f, COLOR_DARK).apply {
-                setPadding(0, dp(4), 0, dp(4))
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            }
-            var preampControl: SeekBar? = null
-            val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            presetRow.addView(presetLabel, LinearLayout.LayoutParams(0, dp(42), 1f))
-            var graphRef: EqualizerCurveView? = null
-            presetRow.addView(Button(this).apply {
-                text = "Пресеты ▾"
-                isAllCaps = false
-                setOnClickListener { showAimpStylePresetMenu(this, eq, bands, range, values, presetLabel, graphRef, prefs, preampControl, loudness) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
-            card.addView(presetRow)
-
-            val graph = EqualizerCurveView(this).apply {
-                accentColor = COLOR_ORANGE
-                textColor = COLOR_MUTED
-                gridColor = COLOR_DIVIDER
-                setBands(frequencies, values, minDb, maxDb)
-                onBandChanged = { index, db ->
-                    val level = (db * 100f).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                    eq.setBandLevel(index.toShort(), level)
-                    values[index] = level / 100f
-                    presetLabel.text = "Пользовательская настройка"
-                    eq.enabled = true
-                    if (!enabledSwitch.isChecked) enabledSwitch.isChecked = true
-                }
-            }
-            graphRef = graph
-            card.addView(graph, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)).apply {
-                topMargin = dp(2)
-                bottomMargin = dp(4)
-            })
-
-            val preampRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val preampValue = label("0.0 dB", 12f, COLOR_ORANGE_DARK).apply { gravity = Gravity.END }
-            preampRow.addView(label("Предусиление", 13f, COLOR_DARK), LinearLayout.LayoutParams(0, dp(28), 1f))
-            preampRow.addView(preampValue, LinearLayout.LayoutParams(dp(72), dp(28)))
-            card.addView(preampRow)
-            val preamp = SeekBar(this).apply {
-                max = 300
-                progress = prefs.getInt("preamp", 150).coerceIn(0, 300)
-                progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
-                thumbTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
-                preampValue.text = String.format(Locale.US, "%+.1f dB", (progress - 150) / 10f)
-                loudness.setTargetGain((progress - 150) * 10)
-                loudness.enabled = progress != 150
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
-                        preampValue.text = String.format(Locale.US, "%+.1f dB", (value - 150) / 10f)
-                        if (fromUser) {
-                            prefs.edit().putInt("preamp", value).apply()
-                            loudness.setTargetGain((value - 150) * 10)
-                            loudness.enabled = value != 150
-                        }
-                    }
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        val presetName = label("Пользовательская настройка", 14f, COLOR_DARK)
+        val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        presetRow.addView(presetName, LinearLayout.LayoutParams(0, dp(42), 1f))
+        var graph: EqualizerCurveView? = null
+        var preampSeek: SeekBar? = null
+        presetRow.addView(Button(this).apply {
+            text = "Пресеты ▾"
+            isAllCaps = false
+            setOnClickListener {
+                showAimpStylePresetMenu(this, values, presetName, graph, prefs, preampSeek, toggle, { next ->
+                    preampDb = next
+                    GainAudioProcessor.setEqualizer(enabled, values, preampDb)
                 })
             }
-            preampControl = preamp
-            card.addView(preamp, matchWidth())
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
+        card.addView(presetRow)
 
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            actions.addView(Button(this).apply {
-                text = "Сохранить"
-                isAllCaps = false
-                setOnClickListener {
-                    val input = EditText(this@MainActivity).apply { hint = "Название пресета"; isSingleLine = true }
-                    AlertDialog.Builder(this@MainActivity).setTitle("Сохранить пресет").setView(input)
-                        .setPositiveButton("Сохранить") { _, _ ->
-                            val name = input.text.toString().trim()
-                            if (name.isNotEmpty()) {
-                                val json = JSONObject()
-                                val levels = JSONArray()
-                                for (i in 0 until bands) levels.put(eq.getBandLevel(i.toShort()).toInt())
-                                json.put("bands", levels)
-                                json.put("preamp", preamp.progress)
-                                prefs.edit().putString("custom_$name", json.toString()).apply()
-                                presetLabel.text = name
-                            }
-                        }.setNegativeButton("Отмена", null).show()
-                }
-            }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            actions.addView(Button(this).apply {
-                text = "Сброс"
-                isAllCaps = false
-                setOnClickListener {
-                    for (i in 0 until bands) {
-                        eq.setBandLevel(i.toShort(), 0)
-                        values[i] = 0f
-                        graph.updateBand(i, 0f)
-                    }
-                    preamp.progress = 150
-                    presetLabel.text = "Ровный"
-                    eq.enabled = true
-                    enabledSwitch.isChecked = true
-                }
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })
-            card.addView(actions)
-            card.addView(label("Изменения применяются сразу и влияют на звук.", 11f, COLOR_MUTED).apply {
-                setPadding(0, dp(5), 0, 0)
-            })
-        } catch (e: Exception) {
-            card.addView(label("Эквалайзер недоступен: \${e.localizedMessage ?: e.javaClass.simpleName}", 12f, COLOR_MUTED))
+        val curve = EqualizerCurveView(this).apply {
+            accentColor = COLOR_ORANGE
+            textColor = COLOR_MUTED
+            gridColor = COLOR_DIVIDER
+            setBands(frequencies, values, -15f, 15f)
+            onBandChanged = { index, db ->
+                values[index] = db.coerceIn(-15f, 15f)
+                presetName.text = "Пользовательская настройка"
+                if (!toggle.isChecked) toggle.isChecked = true
+                sync()
+            }
         }
+        graph = curve
+        card.addView(curve, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(250)).apply {
+            topMargin = dp(5); bottomMargin = dp(6)
+        })
+
+        val preampLabel = label("Предусиление", 13f, COLOR_DARK)
+        val preampValue = label(String.format(Locale.US, "%+.1f dB", preampDb), 12f, COLOR_ORANGE_DARK).apply { gravity = Gravity.END }
+        val preampRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        preampRow.addView(preampLabel, LinearLayout.LayoutParams(0, dp(28), 1f))
+        preampRow.addView(preampValue, LinearLayout.LayoutParams(dp(80), dp(28)))
+        card.addView(preampRow)
+        val seek = SeekBar(this).apply {
+            max = 300
+            progress = (preampDb * 10f + 150f).toInt().coerceIn(0, 300)
+            progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    preampDb = (value - 150) / 10f
+                    preampValue.text = String.format(Locale.US, "%+.1f dB", preampDb)
+                    if (fromUser) {
+                        prefs.edit().putInt("software_preamp", value).apply()
+                        GainAudioProcessor.setEqualizer(enabled, values, preampDb)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        preampSeek = seek
+        card.addView(seek, matchWidth())
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        actions.addView(Button(this).apply {
+            text = "Сохранить пресет"
+            isAllCaps = false
+            setOnClickListener {
+                val input = EditText(this@MainActivity).apply { hint = "Название пресета"; isSingleLine = true }
+                AlertDialog.Builder(this@MainActivity).setTitle("Сохранить пресет").setView(input)
+                    .setPositiveButton("Сохранить") { _, _ ->
+                        val name = input.text.toString().trim()
+                        if (name.isNotEmpty()) {
+                            val obj = JSONObject()
+                            val array = JSONArray()
+                            values.forEach { array.put(it.toDouble()) }
+                            obj.put("bandsDb", array)
+                            obj.put("preampDb", preampDb.toDouble())
+                            prefs.edit().putString("custom20_$name", obj.toString()).apply()
+                            presetName.text = name
+                        }
+                    }.setNegativeButton("Отмена", null).show()
+            }
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(Button(this).apply {
+            text = "Сброс"
+            isAllCaps = false
+            setOnClickListener {
+                values.fill(0f)
+                for (i in values.indices) curve.updateBand(i, 0f)
+                preampDb = 0f
+                seek.progress = 150
+                presetName.text = "Ровный"
+                if (!toggle.isChecked) toggle.isChecked = true
+                sync()
+            }
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })
+        card.addView(actions)
+        card.addView(label("20 независимых полос • изменения применяются прямо во время воспроизведения.", 11f, COLOR_MUTED).apply {
+            setPadding(0, dp(6), 0, 0)
+        })
         return card
     }
 
     private fun showAimpStylePresetMenu(
         anchor: View,
-        eq: android.media.audiofx.Equalizer,
-        bands: Int,
-        range: ShortArray,
-        currentValues: FloatArray,
+        values: FloatArray,
         title: TextView,
         graph: EqualizerCurveView?,
         prefs: android.content.SharedPreferences,
         preamp: SeekBar?,
-        loudness: android.media.audiofx.LoudnessEnhancer
+        toggle: Switch,
+        onPreampChanged: (Float) -> Unit
     ) {
         val presets = listOf(
-            "Ровный" to floatArrayOf(0f,0f,0f,0f,0f,0f,0f,0f,0f,0f),
-            "Бас" to floatArrayOf(7f,6f,5f,3f,1f,0f,-1f,-1f,0f,1f),
-            "Глубокий бас" to floatArrayOf(9f,8f,6f,3f,1f,0f,0f,0f,0f,0f),
-            "Бас + высокие" to floatArrayOf(6f,5f,3f,0f,-1f,0f,2f,4f,5f,5f),
-            "Рок" to floatArrayOf(4f,3f,1f,-1f,-2f,1f,3f,4f,4f,4f),
-            "Поп" to floatArrayOf(-1f,1f,3f,4f,2f,0f,-1f,-1f,1f,2f),
-            "Джаз" to floatArrayOf(3f,2f,1f,2f,-1f,-1f,0f,2f,3f,4f),
-            "Классика" to floatArrayOf(4f,3f,2f,1f,-1f,-1f,0f,2f,3f,4f),
-            "Вокал" to floatArrayOf(-3f,-2f,0f,3f,4f,4f,2f,0f,-1f,-2f),
-            "Электроника" to floatArrayOf(5f,4f,2f,0f,-1f,2f,0f,2f,4f,5f),
-            "Хип-хоп" to floatArrayOf(6f,5f,2f,3f,-1f,1f,-1f,2f,4f,4f)
+            "Ровный" to floatArrayOf(0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f),
+            "Бас" to floatArrayOf(8f,8f,7f,6f,5f,4f,3f,2f,1f,0f,0f,0f,-1f,-1f,-1f,-1f,0f,1f,1f,1f),
+            "Глубокий бас" to floatArrayOf(10f,10f,9f,8f,7f,6f,4f,2f,1f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f),
+            "Бас + высокие" to floatArrayOf(7f,7f,6f,5f,4f,3f,2f,1f,0f,-1f,-1f,0f,1f,2f,3f,4f,5f,6f,6f,6f),
+            "Рок" to floatArrayOf(5f,5f,4f,3f,1f,0f,-1f,-2f,-2f,-1f,1f,2f,3f,4f,4f,4f,4f,4f,4f,3f),
+            "Поп" to floatArrayOf(-2f,-1f,0f,2f,3f,4f,4f,3f,2f,1f,0f,-1f,-1f,0f,1f,2f,3f,3f,2f,1f),
+            "Джаз" to floatArrayOf(4f,3f,2f,1f,0f,-1f,-1f,0f,1f,2f,2f,1f,0f,0f,1f,2f,3f,4f,4f,5f),
+            "Классика" to floatArrayOf(4f,3f,2f,1f,0f,-1f,-1f,0f,1f,2f,2f,1f,0f,0f,1f,2f,3f,4f,4f,4f),
+            "Вокал" to floatArrayOf(-4f,-3f,-2f,-1f,0f,1f,2f,3f,4f,5f,5f,4f,3f,2f,1f,0f,-1f,-2f,-2f,-3f),
+            "Электроника" to floatArrayOf(6f,6f,5f,4f,2f,0f,-1f,-2f,-2f,-1f,1f,2f,3f,4f,4f,3f,4f,5f,6f,6f),
+            "Хип-хоп" to floatArrayOf(7f,7f,6f,5f,3f,2f,1f,0f,-1f,0f,1f,2f,1f,0f,1f,2f,3f,4f,4f,4f)
         )
-        fun applyLevels(levels: FloatArray, name: String) {
-            for (i in 0 until bands) {
-                val point = if (bands <= 1) 4.5f else i.toFloat() * 9f / (bands - 1)
-                val left = point.toInt().coerceIn(0, 9)
-                val right = (left + 1).coerceAtMost(9)
-                val db = levels[left] + (levels[right] - levels[left]) * (point - left)
-                val level = (db * 100f).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                eq.setBandLevel(i.toShort(), level)
-                currentValues[i] = level / 100f
-                graph?.updateBand(i, currentValues[i])
+        fun applyPreset(levels: FloatArray, name: String, preampDb: Float = 0f) {
+            for (i in values.indices) {
+                values[i] = levels.getOrElse(i) { 0f }.coerceIn(-15f, 15f)
+                graph?.updateBand(i, values[i])
             }
-            eq.enabled = true
+            val seekValue = ((preampDb * 10f) + 150f).toInt().coerceIn(0, 300)
+            preamp?.progress = seekValue
+            prefs.edit().putInt("software_preamp", seekValue).apply()
+            onPreampChanged(preampDb)
+            if (!toggle.isChecked) toggle.isChecked = true
+            val array = JSONArray()
+            values.forEach { array.put(it.toDouble()) }
+            prefs.edit().putString("software_bands", array.toString()).apply()
+            GainAudioProcessor.setEqualizer(true, values, preampDb)
             title.text = name
         }
         PopupMenu(this, anchor).apply {
             presets.forEach { (name, levels) ->
-                menu.add(name).setOnMenuItemClickListener { applyLevels(levels, name); true }
+                menu.add(name).setOnMenuItemClickListener { applyPreset(levels, name); true }
             }
-            prefs.all.filterKeys { it.startsWith("custom_") }.toSortedMap().forEach { (key, raw) ->
-                menu.add(key.removePrefix("custom_")).setOnMenuItemClickListener {
+            val custom = prefs.all.filterKeys { it.startsWith("custom20_") }.toSortedMap()
+            custom.forEach { (key, raw) ->
+                menu.add(key.removePrefix("custom20_")).setOnMenuItemClickListener {
                     runCatching {
-                        val rawText = raw as String
-                        val savedLevels: JSONArray
-                        val savedPreamp: Int?
-                        if (rawText.trimStart().startsWith("{")) {
-                            val obj = JSONObject(rawText)
-                            savedLevels = obj.optJSONArray("bands") ?: JSONArray()
-                            savedPreamp = if (obj.has("preamp")) obj.optInt("preamp", 150) else null
-                        } else {
-                            savedLevels = JSONArray(rawText)
-                            savedPreamp = null
-                        }
-                        for (i in 0 until minOf(bands, savedLevels.length())) {
-                            val level = savedLevels.getInt(i).coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                            eq.setBandLevel(i.toShort(), level)
-                            currentValues[i] = level / 100f
-                            graph?.updateBand(i, currentValues[i])
-                        }
-                        if (savedPreamp != null) {
-                            val clampedPreamp = savedPreamp.coerceIn(0, 300)
-                            prefs.edit().putInt("preamp", clampedPreamp).apply()
-                            preamp?.progress = clampedPreamp
-                            loudness.setTargetGain((clampedPreamp - 150) * 10)
-                            loudness.enabled = clampedPreamp != 150
-                        }
-                        title.text = key.removePrefix("custom_")
-                        eq.enabled = true
+                        val obj = JSONObject(raw as String)
+                        val arr = obj.optJSONArray("bandsDb") ?: JSONArray()
+                        val levels = FloatArray(values.size) { i -> arr.optDouble(i, 0.0).toFloat() }
+                        applyPreset(levels, key.removePrefix("custom20_"), obj.optDouble("preampDb", 0.0).toFloat())
                     }
                     true
                 }

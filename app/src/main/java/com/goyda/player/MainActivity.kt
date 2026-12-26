@@ -314,9 +314,9 @@ class MainActivity : AppCompatActivity() {
             setText(themePrefs.getString(key, colorHex(fallback)) ?: colorHex(fallback))
             inputType = android.text.InputType.TYPE_CLASS_TEXT
         }
-        AlertDialog.Builder(this).setTitle(title).setMessage("Введи HEX-код цвета, например #6750A4.")
-            .setView(input).setNegativeButton("Отмена", null)
-            .setPositiveButton("Применить") { _, _ ->
+        AlertDialog.Builder(this).setTitle(title).setMessage(goydaText("Введи HEX-код цвета, например #6750A4."))
+            .setView(input).setNegativeButton(goydaText("Отмена"), null)
+            .setPositiveButton(goydaText("Применить")) { _, _ ->
                 val raw = input.text.toString().trim()
                 try {
                     val parsed = Color.parseColor(if (raw.startsWith("#")) raw else "#$raw")
@@ -893,10 +893,10 @@ class MainActivity : AppCompatActivity() {
         action("Экспортировать резервную копию", "Создать JSON-файл") { exportDocumentLauncher.launch("GoydaPlayer_backup.json") }
         action("Восстановить резервную копию", "Сначала покажем подтверждение; существующие данные не будут автоматически удалены") {
             AlertDialog.Builder(this)
-                .setTitle("Восстановить резервную копию?")
-                .setMessage("Избранное, чёрный список, закладки и плейлисты будут объединены с текущими. Некоторые настройки будут заменены значениями из копии. Продолжить?")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Выбрать файл") { _, _ -> importDocumentLauncher.launch(arrayOf("application/json", "text/*")) }
+                .setTitle(goydaText("Восстановить резервную копию?"))
+                .setMessage(goydaText("Избранное, чёрный список, закладки и плейлисты будут объединены с текущими. Некоторые настройки будут заменены значениями из копии. Продолжить?"))
+                .setNegativeButton(goydaText("Отмена"), null)
+                .setPositiveButton(goydaText("Выбрать файл")) { _, _ -> importDocumentLauncher.launch(arrayOf("application/json", "text/*")) }
                 .show()
         }
         action("Проверить целостность библиотеки", "Проверить доступность файлов без удаления и изменения данных") { runIntegrityCheck() }
@@ -1195,7 +1195,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(if (isNew) "💀 НОВАЯ ПАСХАЛКА!" else "💀 СЕКРЕТ УЖЕ ТВОЙ")
             .setMessage((if (isNew) lines.random() else "Ты уже находил этот секрет. Но перепроверить никогда не лишнее.") + "\n\nОткрыто секретов: " + found.size)
-            .setPositiveButton("ГОЙДА!", null)
+            .setPositiveButton(goydaText("ГОЙДА!"), null)
             .show()
     }
 
@@ -1204,7 +1204,7 @@ class MainActivity : AppCompatActivity() {
         val unlocked = prefs.getStringSet("unlocked", emptySet()).orEmpty().toMutableSet()
         if (!unlocked.add(id)) return
         prefs.edit().putStringSet("unlocked", unlocked).apply()
-        Toast.makeText(this, "🏆 $title\n$description", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, goydaText("🏆 $title\n$description"), Toast.LENGTH_LONG).show()
     }
 
     private fun recordGoydaPlay() {
@@ -1765,9 +1765,9 @@ class MainActivity : AppCompatActivity() {
             val remote = session?.remoteMediaClient
             if (session == null || remote == null) {
                 AlertDialog.Builder(this)
-                    .setTitle("Chromecast не подключён")
-                    .setMessage("Сначала нажми значок трансляции и выбери устройство.")
-                    .setPositiveButton("Понятно", null)
+                    .setTitle(goydaText("Chromecast не подключён"))
+                    .setMessage(goydaText("Сначала нажми значок трансляции и выбери устройство."))
+                    .setPositiveButton(goydaText("Понятно"), null)
                     .show()
                 return
             }
@@ -1800,9 +1800,9 @@ class MainActivity : AppCompatActivity() {
             status.text = "Отправляю «${track.second}» на Chromecast…"
         } catch (e: Exception) {
             AlertDialog.Builder(this)
-                .setTitle("Не удалось запустить Chromecast")
+                .setTitle(goydaText("Не удалось запустить Chromecast"))
                 .setMessage(e.message ?: "Проверь Google Play services и подключение к Wi-Fi.")
-                .setPositiveButton("ОК", null)
+                .setPositiveButton(goydaText("ОК"), null)
                 .show()
         }
     }
@@ -2021,20 +2021,20 @@ class MainActivity : AppCompatActivity() {
             val values = floatArrayOf(.90f, 1.0f, 1.10f)
             val selectedIndex = values.indexOfFirst { kotlin.math.abs(it - homePrefs.getFloat("layout_scale", 1.0f)) < .01f }
             val selected = if (selectedIndex >= 0) selectedIndex else 1
-            AlertDialog.Builder(this).setTitle("Плотность интерфейса").setSingleChoiceItems(labels, selected) { dialog, which ->
+            AlertDialog.Builder(this).setTitle(goydaText("Плотность интерфейса")).setSingleChoiceItems(labels, selected) { dialog, which ->
                 homePrefs.edit().putFloat("layout_scale", values[which]).apply()
                 dialog.dismiss(); recreate()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton(goydaText("Отмена"), null).show()
         }, matchWidth().apply { topMargin = dp(8) })
         body.addView(label("Размеры интерфейса применяются после перезапуска экрана. Жесты работают только при включённой настройке.", 12f, COLOR_MUTED).apply { setPadding(dp(2), dp(10), dp(2), 0) })
         body.addView(settingsCard("Размер обложки плеера", when (homePrefs.getInt("player_cover_size", 292)) { in 0..250 -> "Компактная"; in 330..500 -> "Крупная"; else -> "Стандартная" }, "Изменить размер главной обложки на экране воспроизведения") {
             val labels = arrayOf("Компактная", "Стандартная", "Крупная")
             val values = intArrayOf(220, 292, 360)
             val selected = values.indexOf(homePrefs.getInt("player_cover_size", 292)).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("Размер обложки").setSingleChoiceItems(labels, selected) { dialog, which ->
+            AlertDialog.Builder(this).setTitle(goydaText("Размер обложки")).setSingleChoiceItems(labels, selected) { dialog, which ->
                 homePrefs.edit().putInt("player_cover_size", values[which]).apply()
                 dialog.dismiss(); showPlayerScreen()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton(goydaText("Отмена"), null).show()
         }, matchWidth().apply { topMargin = dp(8) })
         val reset = Button(this).apply {
             text = "Сбросить настройки главного экрана"
@@ -2054,15 +2054,15 @@ class MainActivity : AppCompatActivity() {
             .split(",").filter { it in defaults }.distinct().toMutableList()
         defaults.forEach { if (it !in keys) keys.add(it) }
         val rows = keys.mapIndexed { index, key -> "${index + 1}. ${labels[key]}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Порядок кнопок плеера").setItems(rows) { _, selected ->
+        AlertDialog.Builder(this).setTitle(goydaText("Порядок кнопок плеера")).setItems(rows) { _, selected ->
             val actions = arrayOf("Переместить выше", "Переместить ниже")
             AlertDialog.Builder(this).setTitle(labels[keys[selected]] ?: "Кнопка").setItems(actions) { _, direction ->
                 val target = if (direction == 0) selected - 1 else selected + 1
                 if (target in keys.indices) { val item = keys.removeAt(selected); keys.add(target, item); homePrefs.edit().putString("player_controls_order", keys.joinToString(",")).apply() }
                 showPlayerControlsSettings()
-            }.setNegativeButton("Отмена", null).show()
-        }.setNeutralButton("Сбросить порядок") { _, _ -> homePrefs.edit().remove("player_controls_order").apply(); showPlayerControlsSettings() }
-            .setNegativeButton("Закрыть", null).show()
+            }.setNegativeButton(goydaText("Отмена"), null).show()
+        }.setNeutralButton(goydaText("Сбросить порядок")) { _, _ -> homePrefs.edit().remove("player_controls_order").apply(); showPlayerControlsSettings() }
+            .setNegativeButton(goydaText("Закрыть"), null).show()
     }
 
     private fun showDrawerMenuSettings() {
@@ -2185,7 +2185,7 @@ class MainActivity : AppCompatActivity() {
                 AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(actions, index) { dialog, which ->
                     homePrefs.edit().putString(key, values[which]).apply()
                     dialog.dismiss(); showGestureSettings()
-                }.setNegativeButton("Отмена", null).show()
+                }.setNegativeButton(goydaText("Отмена"), null).show()
             }, matchWidth().apply { bottomMargin = dp(8) })
         }
         body.addView(settingsCard("Вернуть стандартные жесты", "Влево — следующий; вправо — предыдущий; вверх/вниз — громкость", "Сбросить назначения свайпов") {
@@ -2263,11 +2263,11 @@ class MainActivity : AppCompatActivity() {
             val labels = arrayOf("Как в системе", "Светлая", "Тёмная")
             val values = arrayOf("system", "light", "dark")
             val selected = values.indexOf(themeMode).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("Режим оформления").setSingleChoiceItems(labels, selected) { dialog, which ->
+            AlertDialog.Builder(this).setTitle(goydaText("Режим оформления")).setSingleChoiceItems(labels, selected) { dialog, which ->
                 themePrefs.edit().putString("theme_mode", values[which]).apply()
                 dialog.dismiss()
                 recreate()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton(goydaText("Отмена"), null).show()
         }
         body.addView(themeCard, matchWidth())
         val wordingMode = themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda"
@@ -2279,12 +2279,12 @@ class MainActivity : AppCompatActivity() {
             val labels = arrayOf("Гойда-режим", "Обычные названия")
             val values = arrayOf("goyda", "standard")
             val selected = values.indexOf(wordingMode).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("Стиль названий интерфейса")
+            AlertDialog.Builder(this).setTitle(goydaText("Стиль названий интерфейса"))
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
                     themePrefs.edit().putString("interface_wording_mode", values[which]).apply()
                     dialog.dismiss()
                     recreate()
-                }.setNegativeButton("Отмена", null).show()
+                }.setNegativeButton(goydaText("Отмена"), null).show()
         }, matchWidth().apply { topMargin = dp(10) })
         val languageValues = arrayOf("ru", "en", "uk", "de", "fr", "es", "pl", "pt-BR", "ru_pre1918", "cu", "ru_chronicle")
         val languageNames = arrayOf("Русский", "English", "Українська", "Deutsch", "Français", "Español", "Polski", "Português (Brasil)", "Русский дореформенный", "Церковнославянский (стилиз.)", "Летописный")
@@ -2292,12 +2292,12 @@ class MainActivity : AppCompatActivity() {
         val currentLanguageName = languageNames.getOrElse(languageValues.indexOf(currentLanguage).coerceAtLeast(0)) { "Русский" }
         body.addView(settingsCard("Язык интерфейса", currentLanguageName, "8 языков и 3 шуточных старинных стиля") {
             val selectedLanguage = languageValues.indexOf(currentLanguage).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("Язык интерфейса")
+            AlertDialog.Builder(this).setTitle(goydaText("Язык интерфейса"))
                 .setSingleChoiceItems(languageNames, selectedLanguage) { dialog, which ->
                     themePrefs.edit().putString("app_language", languageValues[which]).apply()
                     dialog.dismiss()
                     recreate()
-                }.setNegativeButton("Отмена", null).show()
+                }.setNegativeButton(goydaText("Отмена"), null).show()
         }, matchWidth().apply { topMargin = dp(10) })
         body.addView(settingsCard("Профили оформления", "Сохранение и переключение", "Сохраняй несколько вариантов темы, палитры и настроек главного экрана") {
             showAppearanceProfiles()
@@ -2307,8 +2307,8 @@ class MainActivity : AppCompatActivity() {
             fullSettingsExportLauncher.launch("GoydaPlayer_settings_backup.json")
         }, matchWidth().apply { topMargin = dp(8) })
         body.addView(settingsCard("Полный импорт настроек", "Восстановить из JSON", "Заменяет соответствующие настройки приложения данными из резервного файла") {
-            AlertDialog.Builder(this).setTitle("Импорт настроек").setMessage("Текущие параметры оформления, компоновки, воспроизведения и эквалайзера в поддерживаемых разделах будут заменены.")
-                .setNegativeButton("Отмена", null).setPositiveButton("Выбрать файл") { _, _ -> fullSettingsImportLauncher.launch(arrayOf("application/json", "text/*")) }.show()
+            AlertDialog.Builder(this).setTitle(goydaText("Импорт настроек")).setMessage(goydaText("Текущие параметры оформления, компоновки, воспроизведения и эквалайзера в поддерживаемых разделах будут заменены."))
+                .setNegativeButton(goydaText("Отмена"), null).setPositiveButton(goydaText("Выбрать файл")) { _, _ -> fullSettingsImportLauncher.launch(arrayOf("application/json", "text/*")) }.show()
         }, matchWidth().apply { topMargin = dp(8) })
 
         body.addView(label("ЦВЕТОВАЯ ПАЛИТРА", 12f, COLOR_ORANGE).apply { typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(22), 0, dp(8)) })
@@ -2433,10 +2433,10 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Удалить выбранные файлы?")
-                    .setMessage("Будет передано Android на подтверждение: ${selected.size} файлов, ${(selected.sumOf { it.size } / 1024)} КБ. Проверь пути ещё раз. Отменить удаление после подтверждения может быть невозможно.")
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Продолжить") { _, _ ->
+                    .setTitle(goydaText("Удалить выбранные файлы?"))
+                    .setMessage(goydaText("Будет передано Android на подтверждение: ${selected.size} файлов, ${(selected.sumOf { it.size } / 1024)} КБ. Проверь пути ещё раз. Отменить удаление после подтверждения может быть невозможно."))
+                    .setNegativeButton(goydaText("Отмена"), null)
+                    .setPositiveButton(goydaText("Продолжить")) { _, _ ->
                         try {
                             val request = MediaStore.createDeleteRequest(contentResolver, selected.map { it.uri })
                             duplicateDeleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
@@ -3032,7 +3032,7 @@ class MainActivity : AppCompatActivity() {
         val keys = arrayOf("title", "artist", "album", "dateAdded", "dateModified", "duration", "year")
         val current = keys.indexOf(sortField).coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Сортировка")
+            .setTitle(goydaText("Сортировка"))
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 sortField = keys[which]
                 dialog.dismiss()
@@ -3042,19 +3042,19 @@ class MainActivity : AppCompatActivity() {
                 sortDescending = !sortDescending
                 renderTrackList()
             }
-            .setNegativeButton("Готово", null)
+            .setNegativeButton(goydaText("Готово"), null)
             .show()
     }
 
     private fun showSortDirectionDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Порядок сортировки")
+            .setTitle(goydaText("Порядок сортировки"))
             .setSingleChoiceItems(arrayOf("По возрастанию", "По убыванию"), if (sortDescending) 1 else 0) { dialog, which ->
                 sortDescending = which == 1
                 dialog.dismiss()
                 renderTrackList()
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(goydaText("Отмена"), null)
             .show()
     }
 
@@ -3289,8 +3289,8 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(if (bulk) "Массовое редактирование тегов" else "Редактор тегов")
             .setView(panel)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", null)
+            .setNegativeButton(goydaText("Отмена"), null)
+            .setPositiveButton(goydaText("Сохранить"), null)
             .show().apply {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val values = ContentValues()
@@ -3405,7 +3405,7 @@ class MainActivity : AppCompatActivity() {
         val labels = entries.map { (name, isAuto) ->
             if (isAuto) "📁  $name  ·  автоматически" else "♫  $name  ·  мой плейлист"
         }.toMutableList().apply { add("＋  Создать плейлист") }
-        AlertDialog.Builder(this).setTitle("Плейлисты исполнителей и мои").setItems(labels.toTypedArray()) { _, which ->
+        AlertDialog.Builder(this).setTitle(goydaText("Плейлисты исполнителей и мои")).setItems(labels.toTypedArray()) { _, which ->
             if (which == labels.lastIndex) {
                 createCustomPlaylist()
             } else {
@@ -3418,15 +3418,15 @@ class MainActivity : AppCompatActivity() {
                 activeArtistFilter = null
                 openPlaylistScreen(false)
             }
-        }.setNegativeButton("Закрыть", null).setNeutralButton("＋ Создать", null).show().apply {
+        }.setNegativeButton(goydaText("Закрыть"), null).setNeutralButton(goydaText("＋ Создать"), null).show().apply {
             getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dismiss(); createCustomPlaylist() }
         }
     }
 
     private fun createCustomPlaylist() {
         val field = EditText(this).apply { hint = "Название плейлиста"; setSingleLine(true) }
-        AlertDialog.Builder(this).setTitle("Новая подборка").setView(field)
-            .setNegativeButton("Отмена", null).setPositiveButton("Создать", null).show().apply {
+        AlertDialog.Builder(this).setTitle(goydaText("Новая подборка")).setView(field)
+            .setNegativeButton(goydaText("Отмена"), null).setPositiveButton(goydaText("Создать"), null).show().apply {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val name = field.text.toString().trim()
                     if (name.isBlank()) { field.error = "Введи название"; return@setOnClickListener }
@@ -3445,8 +3445,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun renameCustomPlaylist(oldName: String) {
         val field = EditText(this).apply { setSingleLine(true); setText(oldName); selectAll() }
-        AlertDialog.Builder(this).setTitle("Переименовать плейлист").setView(field)
-            .setNegativeButton("Отмена", null).setPositiveButton("Сохранить", null).show().apply {
+        AlertDialog.Builder(this).setTitle(goydaText("Переименовать плейлист")).setView(field)
+            .setNegativeButton(goydaText("Отмена"), null).setPositiveButton(goydaText("Сохранить"), null).show().apply {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val newName = field.text.toString().trim()
                     if (newName.isBlank()) { field.error = "Введи название"; return@setOnClickListener }
@@ -3464,9 +3464,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deleteCustomPlaylist(name: String) {
-        AlertDialog.Builder(this).setTitle("Удалить подборку?")
-            .setMessage("Плейлист «$name» будет удалён. Музыкальные файлы останутся на телефоне.")
-            .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ ->
+        AlertDialog.Builder(this).setTitle(goydaText("Удалить подборку?"))
+            .setMessage(goydaText("Плейлист «$name» будет удалён. Музыкальные файлы останутся на телефоне."))
+            .setNegativeButton(goydaText("Отмена"), null).setPositiveButton(goydaText("Удалить")) { _, _ ->
                 customPlaylists.remove(name)
                 saveCustomPlaylists()
                 activeCustomPlaylistName = null
@@ -3479,12 +3479,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAddTracksToPlaylist(track: Track) {
         if (customPlaylists.isEmpty()) {
-            AlertDialog.Builder(this).setMessage("Сначала создай свой плейлист.")
-                .setPositiveButton("Создать") { _, _ -> createCustomPlaylist() }.setNegativeButton("Отмена", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Сначала создай свой плейлист."))
+                .setPositiveButton(goydaText("Создать")) { _, _ -> createCustomPlaylist() }.setNegativeButton(goydaText("Отмена"), null).show()
             return
         }
         val names = customPlaylists.keys.toList()
-        AlertDialog.Builder(this).setTitle("Закинуть в плейлист").setItems(names.toTypedArray()) { _, which ->
+        AlertDialog.Builder(this).setTitle(goydaText("Закинуть в плейлист")).setItems(names.toTypedArray()) { _, which ->
             val target = customPlaylists[names[which]] ?: return@setItems
             val uri = track.uri.toString()
             if (!target.contains(uri)) target.add(uri)
@@ -3497,8 +3497,8 @@ class MainActivity : AppCompatActivity() {
     private fun showAddTracksToPlaylist(name: String) {
         val candidates = tracks.toList()
         if (candidates.isEmpty()) {
-            AlertDialog.Builder(this).setMessage("Сначала найди гойду в музыкальной библиотеке.")
-                .setPositiveButton("Понятно", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Сначала найди гойду в музыкальной библиотеке."))
+                .setPositiveButton(goydaText("Понятно"), null).show()
             return
         }
         val selectedUris = linkedSetOf<String>()
@@ -3553,9 +3553,9 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshRows(s?.toString().orEmpty()) }
             override fun afterTextChanged(s: Editable?) {}
         })
-        val dialog = AlertDialog.Builder(this).setTitle("Добавить песни в «$name»")
-            .setView(content).setNegativeButton("Отмена", null)
-            .setPositiveButton("Добавить", null).create()
+        val dialog = AlertDialog.Builder(this).setTitle(goydaText("Добавить песни в «$name»"))
+            .setView(content).setNegativeButton(goydaText("Отмена"), null)
+            .setPositiveButton(goydaText("Добавить"), null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val target = customPlaylists[name] ?: return@setOnClickListener
@@ -3756,9 +3756,9 @@ class MainActivity : AppCompatActivity() {
         val clear = Button(this).apply {
             text = "Очистить историю"
             setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setMessage("Очистить историю прослушиваний?")
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Очистить") { _, _ ->
+                AlertDialog.Builder(this@MainActivity).setMessage(goydaText("Очистить историю прослушиваний?"))
+                    .setNegativeButton(goydaText("Отмена"), null)
+                    .setPositiveButton(goydaText("Очистить")) { _, _ ->
                         getSharedPreferences("listening_history", MODE_PRIVATE).edit().remove("items").apply()
                         showListeningHistory()
                     }.show()
@@ -3923,9 +3923,9 @@ class MainActivity : AppCompatActivity() {
                 text = "Очистить чёрный список"
                 isAllCaps = false
                 setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity).setMessage("Убрать все песни из чёрного списка?")
-                        .setNegativeButton("Отмена", null)
-                        .setPositiveButton("Очистить") { _, _ ->
+                    AlertDialog.Builder(this@MainActivity).setMessage(goydaText("Убрать все песни из чёрного списка?"))
+                        .setNegativeButton(goydaText("Отмена"), null)
+                        .setPositiveButton(goydaText("Очистить")) { _, _ ->
                             blacklistedUris.clear()
                             getSharedPreferences("playback_rules", MODE_PRIVATE).edit().remove("blacklisted_uris").apply()
                             showBlacklist()
@@ -4027,11 +4027,11 @@ class MainActivity : AppCompatActivity() {
         val labels = arrayOf("Только избранное", "Только ещё не прослушанные", "Жанр текущей песни", "Исполнитель текущей песни")
         val selected = booleanArrayOf(false, false, false, false)
         AlertDialog.Builder(this)
-            .setTitle("Фильтры музыкальной рулетки")
+            .setTitle(goydaText("Фильтры музыкальной рулетки"))
             .setMultiChoiceItems(labels, selected) { _, which, checked -> selected[which] = checked }
-            .setNeutralButton("Без фильтров") { _, _ -> runMusicRoulette(emptyList()) }
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Крутить") { _, _ -> runMusicRoulette(selected.indices.filter { selected[it] }.toList()) }
+            .setNeutralButton(goydaText("Без фильтров")) { _, _ -> runMusicRoulette(emptyList()) }
+            .setNegativeButton(goydaText("Отмена"), null)
+            .setPositiveButton(goydaText("Крутить")) { _, _ -> runMusicRoulette(selected.indices.filter { selected[it] }.toList()) }
             .show()
     }
 
@@ -4055,10 +4055,10 @@ class MainActivity : AppCompatActivity() {
         val chosen = pool.randomOrNull()
         if (chosen == null) {
             status.text = "По выбранным фильтрам песни не найдены. Попробуй снять часть фильтров."
-            AlertDialog.Builder(this).setTitle("Рулетка не нашла трек")
-                .setMessage("Измени фильтры или запусти случайный выбор без ограничений.")
-                .setPositiveButton("Без фильтров") { _, _ -> runMusicRoulette(emptyList()) }
-                .setNegativeButton("Закрыть", null).show()
+            AlertDialog.Builder(this).setTitle(goydaText("Рулетка не нашла трек"))
+                .setMessage(goydaText("Измени фильтры или запусти случайный выбор без ограничений."))
+                .setPositiveButton(goydaText("Без фильтров")) { _, _ -> runMusicRoulette(emptyList()) }
+                .setNegativeButton(goydaText("Закрыть"), null).show()
             return
         }
         playTrackList(pool, chosen)
@@ -4225,14 +4225,14 @@ class MainActivity : AppCompatActivity() {
         val names = mutableListOf<String>()
         profiles.keys().forEach { names.add(it) }
         val actions = arrayOf("Сохранить текущий профиль", "Загрузить профиль", "Удалить профиль", "Экспортировать все профили", "Импортировать профили")
-        AlertDialog.Builder(this).setTitle("Профили оформления")
+        AlertDialog.Builder(this).setTitle(goydaText("Профили оформления"))
             .setItems(actions) { _, action ->
                 when (action) {
                     0 -> {
                         val input = EditText(this).apply { hint = "Например, Ночная фиолетовая"; setSingleLine(true) }
-                        AlertDialog.Builder(this).setTitle("Сохранить профиль").setView(input)
-                            .setNegativeButton("Отмена", null)
-                            .setPositiveButton("Сохранить") { _, _ ->
+                        AlertDialog.Builder(this).setTitle(goydaText("Сохранить профиль")).setView(input)
+                            .setNegativeButton(goydaText("Отмена"), null)
+                            .setPositiveButton(goydaText("Сохранить")) { _, _ ->
                                 val name = input.text.toString().trim().take(40)
                                 if (name.isBlank()) { status.text = "Укажи название профиля."; return@setPositiveButton }
                                 profiles.put(name, snapshot())
@@ -4243,18 +4243,18 @@ class MainActivity : AppCompatActivity() {
                     }
                     1 -> {
                         if (names.isEmpty()) { status.text = "Сохранённых профилей пока нет."; return@setItems }
-                        AlertDialog.Builder(this).setTitle("Загрузить профиль").setItems(names.toTypedArray()) { _, which ->
+                        AlertDialog.Builder(this).setTitle(goydaText("Загрузить профиль")).setItems(names.toTypedArray()) { _, which ->
                             applySnapshot(profiles.optJSONObject(names[which]) ?: JSONObject())
-                        }.setNegativeButton("Отмена", null).show()
+                        }.setNegativeButton(goydaText("Отмена"), null).show()
                     }
                     2 -> {
                         if (names.isEmpty()) { status.text = "Удалять пока нечего."; return@setItems }
-                        AlertDialog.Builder(this).setTitle("Удалить профиль").setItems(names.toTypedArray()) { _, which ->
+                        AlertDialog.Builder(this).setTitle(goydaText("Удалить профиль")).setItems(names.toTypedArray()) { _, which ->
                             profiles.remove(names[which])
                             profilesPrefs.edit().putString("profiles", profiles.toString()).apply()
                             status.text = "Профиль удалён."
                             showAppearanceSettings()
-                        }.setNegativeButton("Отмена", null).show()
+                        }.setNegativeButton(goydaText("Отмена"), null).show()
                     }
                     3 -> {
                         val export = JSONObject().put("format", "goyda-appearance-profiles-v1").put("profiles", profiles)
@@ -4263,7 +4263,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     4 -> appearanceProfilesImportLauncher.launch(arrayOf("application/json", "text/*"))
                 }
-            }.setNegativeButton("Закрыть", null).show()
+            }.setNegativeButton(goydaText("Закрыть"), null).show()
     }
 
     private fun showSimilarQueueScreen(initialSeed: Track? = controller?.currentMediaItem?.localConfiguration?.uri?.let { uri -> tracks.firstOrNull { it.uri == uri } }) {
@@ -4346,11 +4346,11 @@ class MainActivity : AppCompatActivity() {
                     hintLabel.text = "Сначала просканируй музыкальную библиотеку."
                 } else {
                     val options = tracks.sortedBy { it.title.lowercase(Locale.ROOT) }
-                    AlertDialog.Builder(this@MainActivity).setTitle("Отправная песня")
+                    AlertDialog.Builder(this@MainActivity).setTitle(goydaText("Отправная песня"))
                         .setItems(options.map { "${it.title} — ${it.artist}" }.toTypedArray()) { _, which ->
                             selectedSeed = options[which]
                             render()
-                        }.setNegativeButton("Отмена", null).show()
+                        }.setNegativeButton(goydaText("Отмена"), null).show()
                 }
             }
         }, matchWidth())
@@ -4447,13 +4447,13 @@ class MainActivity : AppCompatActivity() {
                     val played = dayEvents[day].orEmpty().mapNotNull { byUri[it] }
                     if (played.isEmpty()) {
                         AlertDialog.Builder(this@MainActivity).setTitle(parsed?.let { labelFormat.format(it) } ?: day)
-                            .setMessage("В этот день были запуски, но соответствующие файлы сейчас отсутствуют в библиотеке.")
-                            .setPositiveButton("ОК", null).show()
+                            .setMessage(goydaText("В этот день были запуски, но соответствующие файлы сейчас отсутствуют в библиотеке."))
+                            .setPositiveButton(goydaText("ОК"), null).show()
                     } else {
                         val names = played.map { "${it.title} — ${it.artist}" }.toTypedArray()
                         AlertDialog.Builder(this@MainActivity).setTitle(parsed?.let { labelFormat.format(it) } ?: day)
                             .setItems(names) { _, which -> playTrackList(played, played[which]) }
-                            .setNegativeButton("Закрыть", null).show()
+                            .setNegativeButton(goydaText("Закрыть"), null).show()
                     }
                 }
             }
@@ -4731,10 +4731,10 @@ class MainActivity : AppCompatActivity() {
                                     isFillViewport = true
                                 }
                                 AlertDialog.Builder(this@MainActivity)
-                                    .setTitle("Диагностика воспроизведения")
+                                    .setTitle(goydaText("Диагностика воспроизведения"))
                                     .setView(scroll)
-                                    .setPositiveButton("Закрыть", null)
-                                    .setNeutralButton("Копировать") { _, _ ->
+                                    .setPositiveButton(goydaText("Закрыть"), null)
+                                    .setNeutralButton(goydaText("Копировать")) { _, _ ->
                                         val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Goyda Player playback error", detail))
                                     }
@@ -5031,7 +5031,7 @@ class MainActivity : AppCompatActivity() {
         }
         val labels = marks.map { "▶  ${bookmarkTime(it)}" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Закладки: ${track.title}")
+            .setTitle(goydaText("Закладки: ${track.title}"))
             .setItems(labels) { _, which ->
                 val position = marks[which]
                 AlertDialog.Builder(this)
@@ -5041,8 +5041,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     .show()
             }
-            .setNegativeButton("Закрыть", null)
-            .setNeutralButton("Удалить все") { _, _ -> removeAllBookmarks(track) }
+            .setNegativeButton(goydaText("Закрыть"), null)
+            .setNeutralButton(goydaText("Удалить все")) { _, _ -> removeAllBookmarks(track) }
             .show()
     }
 
@@ -5535,11 +5535,11 @@ class MainActivity : AppCompatActivity() {
         val oldName = track.filePath.substringAfterLast('/').takeIf { it.isNotBlank() }
             ?: track.uri.lastPathSegment?.let { Uri.decode(it) } ?: track.title
         val field = EditText(this).apply { setSingleLine(true); setText(oldName); setSelection(text.length) }
-        AlertDialog.Builder(this).setTitle("Переименовать аудиофайл")
-            .setMessage("Расширение файла будет сохранено. Теги песни не изменяются.")
+        AlertDialog.Builder(this).setTitle(goydaText("Переименовать аудиофайл"))
+            .setMessage(goydaText("Расширение файла будет сохранено. Теги песни не изменяются."))
             .setView(field)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Переименовать") { _, _ -> requestTrackRename(track, field.text.toString()) }
+            .setNegativeButton(goydaText("Отмена"), null)
+            .setPositiveButton(goydaText("Переименовать")) { _, _ -> requestTrackRename(track, field.text.toString()) }
             .show()
     }
 
@@ -5626,9 +5626,9 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val details = if (failedNames.isEmpty()) "\nВсе проверенные файлы доступны." else "\n\nПервые проблемы:\n" + failedNames.joinToString("\n")
                 AlertDialog.Builder(this)
-                    .setTitle("Проверка целостности завершена")
-                    .setMessage("Всего записей: ${snapshot.size}\nДоступны: $readable\nНедоступны: $inaccessible\nС нулевым размером: $empty\nУстаревшие записи плейлистов: $stalePlaylistEntries$details\n\nНичего не удалялось и не изменялось.")
-                    .setPositiveButton("Понятно", null).show()
+                    .setTitle(goydaText("Проверка целостности завершена"))
+                    .setMessage(goydaText("Всего записей: ${snapshot.size}\nДоступны: $readable\nНедоступны: $inaccessible\nС нулевым размером: $empty\nУстаревшие записи плейлистов: $stalePlaylistEntries$details\n\nНичего не удалялось и не изменялось."))
+                    .setPositiveButton(goydaText("Понятно"), null).show()
                 status.text = "Проверка завершена: доступно $readable, проблем ${inaccessible + empty}."
             }
         }
@@ -5837,11 +5837,11 @@ class MainActivity : AppCompatActivity() {
         container.addView(search, matchWidth())
         container.addView(listView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)))
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Выбери треки")
+            .setTitle(goydaText("Выбери треки"))
             .setView(container)
-            .setNegativeButton("Отмена", null)
-            .setNeutralButton("Все найденные", null)
-            .setPositiveButton("Добавить") { _, _ ->
+            .setNegativeButton(goydaText("Отмена"), null)
+            .setNeutralButton(goydaText("Все найденные"), null)
+            .setPositiveButton(goydaText("Добавить")) { _, _ ->
                 tracks.filter { selected.contains(it.uri.toString()) }.forEach { t ->
                     if (convJobs.none { it.uri == t.uri }) convJobs.add(converterJobFor(t))
                 }
@@ -5894,8 +5894,8 @@ class MainActivity : AppCompatActivity() {
         setActiveDrawerItem(6)
         val sessionId = PlaybackService.audioSessionId
         if (sessionId <= 0) {
-            AlertDialog.Builder(this).setMessage("Сначала запусти воспроизведение песни, затем открой эквалайзер.")
-                .setPositiveButton("Понятно", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Сначала запусти воспроизведение песни, затем открой эквалайзер."))
+                .setPositiveButton(goydaText("Понятно"), null).show()
             return
         }
         try {
@@ -5997,15 +5997,15 @@ class MainActivity : AppCompatActivity() {
             bottom.addView(effectsButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
             root.addView(bottom)
             AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(root) })
-                .setPositiveButton("Готово", null)
-                .setNeutralButton("⋮", null)
+                .setPositiveButton(goydaText("Готово"), null)
+                .setNeutralButton(goydaText("⋮"), null)
                 .show().also { dialog ->
                     dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
                         PopupMenu(this, it).apply {
                             menu.add("Сохранить преднастройку").setOnMenuItemClickListener {
                                 val input = EditText(this@MainActivity).apply { hint = "Название преднастройки" }
-                                AlertDialog.Builder(this@MainActivity).setTitle("Сохранить эквалайзер")
-                                    .setView(input).setPositiveButton("Сохранить") { _, _ ->
+                                AlertDialog.Builder(this@MainActivity).setTitle(goydaText("Сохранить эквалайзер"))
+                                    .setView(input).setPositiveButton(goydaText("Сохранить")) { _, _ ->
                                         val name = input.text.toString().trim()
                                         if (name.isNotEmpty()) {
                                             val json = JSONArray()
@@ -6013,7 +6013,7 @@ class MainActivity : AppCompatActivity() {
                                             prefs.edit().putString("custom_$name", json.toString()).apply()
                                             presetName.text = name
                                         }
-                                    }.setNegativeButton("Отмена", null).show()
+                                    }.setNegativeButton(goydaText("Отмена"), null).show()
                                 true
                             }
                             menu.add("Сбросить эквалайзер").setOnMenuItemClickListener {
@@ -6028,8 +6028,8 @@ class MainActivity : AppCompatActivity() {
                     enabledSwitch.isChecked = true
                 }
         } catch (e: Exception) {
-            AlertDialog.Builder(this).setMessage("Эквалайзер недоступен: ${e.localizedMessage ?: e.javaClass.simpleName}")
-                .setPositiveButton("ОК", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Эквалайзер недоступен: ${e.localizedMessage ?: e.javaClass.simpleName}"))
+                .setPositiveButton(goydaText("ОК"), null).show()
         }
     }
 
@@ -6106,11 +6106,11 @@ class MainActivity : AppCompatActivity() {
                 })
             }
             body.addView(virtualSeek, matchWidth())
-            AlertDialog.Builder(this).setTitle("Системные эффекты")
-                .setView(body).setPositiveButton("Готово", null).show()
+            AlertDialog.Builder(this).setTitle(goydaText("Системные эффекты"))
+                .setView(body).setPositiveButton(goydaText("Готово"), null).show()
         } catch (e: Exception) {
-            AlertDialog.Builder(this).setMessage("Системные эффекты недоступны на этом устройстве: ${e.localizedMessage ?: e.javaClass.simpleName}")
-                .setPositiveButton("ОК", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Системные эффекты недоступны на этом устройстве: ${e.localizedMessage ?: e.javaClass.simpleName}"))
+                .setPositiveButton(goydaText("ОК"), null).show()
         }
     }
 
@@ -6122,8 +6122,8 @@ class MainActivity : AppCompatActivity() {
         val artist = item?.mediaMetadata?.artist?.toString().orEmpty()
         val album = item?.mediaMetadata?.albumTitle?.toString().orEmpty()
         if (player == null || uri.isNullOrBlank() || title.isBlank() || artist.isBlank()) {
-            AlertDialog.Builder(this).setMessage("Сначала включи песню с заполненными названием и исполнителем.")
-                .setPositiveButton("ОК", null).show()
+            AlertDialog.Builder(this).setMessage(goydaText("Сначала включи песню с заполненными названием и исполнителем."))
+                .setPositiveButton(goydaText("ОК"), null).show()
             return
         }
         currentScreen = SCREEN_GROUPS
@@ -6178,9 +6178,9 @@ class MainActivity : AppCompatActivity() {
         }
         wrapper.addView(importButton, matchWidth())
         wrapper.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)))
-        AlertDialog.Builder(this).setTitle("Редактор LRC").setView(wrapper)
-            .setNegativeButton("Отмена", null)
-            .setNeutralButton("Сохранить LRC") { _, _ ->
+        AlertDialog.Builder(this).setTitle(goydaText("Редактор LRC")).setView(wrapper)
+            .setNegativeButton(goydaText("Отмена"), null)
+            .setNeutralButton(goydaText("Сохранить LRC")) { _, _ ->
                 val raw = editor.text.toString()
                 if (parseLrc(raw).isEmpty()) {
                     status.text = "Не найдено строк с временными метками [мм:сс.сс]."
@@ -6190,7 +6190,7 @@ class MainActivity : AppCompatActivity() {
                     exportLrcLauncher.launch("$safeName.lrc")
                 }
             }
-            .setPositiveButton("Применить в плеере") { _, _ ->
+            .setPositiveButton(goydaText("Применить в плеере")) { _, _ ->
                 val parsed = parseLrc(editor.text.toString())
                 if (parsed.isEmpty()) status.text = "Не найдено корректных временных меток."
                 else {
@@ -6379,7 +6379,7 @@ class MainActivity : AppCompatActivity() {
         pitchBar.setOnSeekBarChangeListener(simpleSeek { applyParams() })
         addDialogButton(content, "Сбросить скорость") { speedBar.progress = 50; speed = 1.0f; applyParams() }
         addDialogButton(content, "Сбросить тональность") { pitchBar.progress = 50; pitch = 1.0f; applyParams() }
-        AlertDialog.Builder(this).setTitle("О песне").setView(ScrollView(this).apply { addView(content) }).setPositiveButton("Готово", null).show()
+        AlertDialog.Builder(this).setTitle(goydaText("О песне")).setView(ScrollView(this).apply { addView(content) }).setPositiveButton(goydaText("Готово"), null).show()
     }
 
     private fun addDialogButton(parent: LinearLayout, textValue: String, action: () -> Unit) {

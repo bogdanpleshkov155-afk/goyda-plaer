@@ -3134,6 +3134,18 @@ class MainActivity : AppCompatActivity() {
      * treatment for interactive controls. The player keeps its own composition.
      */
     private fun applyUnifiedTabStyle(root: View) {
+        // Переводим точные системные подписи во всём дереве экрана.
+        // Имена исполнителей, альбомов и пользовательские названия не меняются,
+        // поскольку отсутствуют в словаре локализации.
+        fun translateTree(view: View) {
+            when (view) {
+                is TextView -> view.text = goydaText(view.text?.toString().orEmpty())
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) translateTree(view.getChildAt(index))
+            }
+        }
+        translateTree(root)
         if (currentScreen == SCREEN_PLAYER) return
 
         fun styleTree(view: View) {

@@ -1598,7 +1598,14 @@ class MainActivity : AppCompatActivity() {
                         }
                         4 -> showGenreGroups()
                         5 -> showFolderGroups()
-                        6 -> showEqualizer()
+                        6 -> {
+                            showPlayerScreen()
+                            playerEqualizerCard?.post {
+                                playerEqualizerCard?.requestRectangleOnScreen(
+                                    android.graphics.Rect(0, 0, playerEqualizerCard?.width ?: 0, playerEqualizerCard?.height ?: 0), true
+                                )
+                            }
+                        }
                         7 -> showBookmarks()
                         8 -> showFavorites()
                         11 -> showCustomPlaylists()
@@ -2794,6 +2801,8 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
+    private var playerEqualizerCard: View? = null
+
     private fun showPlayerScreen() {
         setActiveDrawerItem(0)
         currentScreen = SCREEN_PLAYER
@@ -2982,6 +2991,13 @@ class MainActivity : AppCompatActivity() {
         body.addView(controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)).apply {
             topMargin = dp(18); bottomMargin = dp(18)
         })
+        val equalizerPanel = buildPlayerEqualizerPanel()
+        playerEqualizerCard = equalizerPanel
+        body.addView(equalizerPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8)
+            bottomMargin = dp(14)
+        })
+
         val lyricsButton = Button(this).apply {
             text = "♫  Текст песни"
             isAllCaps = false
@@ -6103,6 +6119,227 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent.createChooser(intent, "Поделиться песней"))
         } catch (e: Exception) {
             status.text = "Не удалось поделиться файлом: ${e.localizedMessage ?: e.javaClass.simpleName}"
+        }
+    }
+
+    private fun buildPlayerEqualizerPanel(): View {
+        val prefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = goydaPanel(COLOR_TOOLBAR, 24)
+            elevation = dp(2).toFloat()
+        }
+        val sessionId = PlaybackService.audioSessionId
+        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        titleRow.addView(label("Эквалайзер", 18f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        if (sessionId <= 0) {
+            titleRow.addView(label("ОЖИДАЕТ ЗАПУСКА", 10f, COLOR_MUTED))
+            card.addView(titleRow)
+            card.addView(label("Запусти песню — тогда здесь появятся полосы частот и пресеты.", 13f, COLOR_MUTED).apply {
+                setPadding(0, dp(6), 0, dp(8))
+            })
+            card.addView(Button(this).apply {
+                text = "Обновить эквалайзер"
+                isAllCaps = false
+                setOnClickListener { showPlayerScreen() }
+            }, matchWidth())
+            return card
+        }
+
+        try {
+            val eq = AudioEqualizer.get(sessionId)
+            val bands = eq.numberOfBands.toInt()
+            val range = eq.bandLevelRange
+            val minDb = range[0] / 100f
+            val maxDb = range[1] / 100f
+            val frequencies = IntArray(bands) { eq.getCenterFreq(it.toShort()).coerceAtLeast(1) / 1000 }
+            val values = FloatArray(bands) { eq.getBandLevel(it.toShort()) / 100f }
+            val loudness = AudioEqualizer.loudnessEnhancer(sessionId)
+            val enabledSwitch = Switch(this).apply {
+                isChecked = eq.enabled
+                setOnCheckedChangeListener { _, checked -> eq.enabled = checked }
+            }
+            titleRow.addView(enabledSwitch)
+            card.addView(titleRow)
+
+            val presetLabel = label("Пользовательская настройка", 14f, COLOR_DARK).apply {
+                setPadding(0, dp(4), 0, dp(4))
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            presetRow.addView(presetLabel, LinearLayout.LayoutParams(0, dp(42), 1f))
+            var graphRef: EqualizerCurveView? = null
+            presetRow.addView(Button(this).apply {
+                text = "Пресеты ▾"
+                isAllCaps = false
+                setOnClickListener { showAimpStylePresetMenu(this, eq, bands, range, values, presetLabel, graphRef, prefs) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
+            card.addView(presetRow)
+
+            val graph = EqualizerCurveView(this).apply {
+                accentColor = COLOR_ORANGE
+                textColor = COLOR_MUTED
+                gridColor = COLOR_DIVIDER
+                setBands(frequencies, values, minDb, maxDb)
+                onBandChanged = { index, db ->
+                    val level = (db * 100f).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                    eq.setBandLevel(index.toShort(), level)
+                    values[index] = level / 100f
+                    presetLabel.text = "Пользовательская настройка"
+                    eq.enabled = true
+                    if (!enabledSwitch.isChecked) enabledSwitch.isChecked = true
+                }
+            }
+            graphRef = graph
+            card.addView(graph, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(4)
+            })
+
+            val preampRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val preampValue = label("0.0 dB", 12f, COLOR_ORANGE_DARK).apply { gravity = Gravity.END }
+            preampRow.addView(label("Предусиление", 13f, COLOR_DARK), LinearLayout.LayoutParams(0, dp(28), 1f))
+            preampRow.addView(preampValue, LinearLayout.LayoutParams(dp(72), dp(28)))
+            card.addView(preampRow)
+            val preamp = SeekBar(this).apply {
+                max = 300
+                progress = prefs.getInt("preamp", 150).coerceIn(0, 300)
+                progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                thumbTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                preampValue.text = String.format(Locale.US, "%+.1f dB", (progress - 150) / 10f)
+                loudness.setTargetGain((progress - 150) * 10)
+                loudness.enabled = progress != 150
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                        preampValue.text = String.format(Locale.US, "%+.1f dB", (value - 150) / 10f)
+                        if (fromUser) {
+                            prefs.edit().putInt("preamp", value).apply()
+                            loudness.setTargetGain((value - 150) * 10)
+                            loudness.enabled = value != 150
+                        }
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            card.addView(preamp, matchWidth())
+
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            actions.addView(Button(this).apply {
+                text = "Сохранить"
+                isAllCaps = false
+                setOnClickListener {
+                    val input = EditText(this@MainActivity).apply { hint = "Название пресета"; isSingleLine = true }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Сохранить пресет").setView(input)
+                        .setPositiveButton("Сохранить") { _, _ ->
+                            val name = input.text.toString().trim()
+                            if (name.isNotEmpty()) {
+                                val json = JSONObject()
+                                val levels = JSONArray()
+                                for (i in 0 until bands) levels.put(eq.getBandLevel(i.toShort()).toInt())
+                                json.put("bands", levels)
+                                json.put("preamp", preamp.progress)
+                                prefs.edit().putString("custom_$name", json.toString()).apply()
+                                presetLabel.text = name
+                            }
+                        }.setNegativeButton("Отмена", null).show()
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            actions.addView(Button(this).apply {
+                text = "Сброс"
+                isAllCaps = false
+                setOnClickListener {
+                    for (i in 0 until bands) {
+                        eq.setBandLevel(i.toShort(), 0)
+                        values[i] = 0f
+                        graph.updateBand(i, 0f)
+                    }
+                    preamp.progress = 150
+                    presetLabel.text = "Ровный"
+                    eq.enabled = true
+                    enabledSwitch.isChecked = true
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })
+            card.addView(actions)
+            card.addView(label("Изменения применяются сразу и влияют на звук.", 11f, COLOR_MUTED).apply {
+                setPadding(0, dp(5), 0, 0)
+            })
+        } catch (e: Exception) {
+            card.addView(label("Эквалайзер недоступен: \${e.localizedMessage ?: e.javaClass.simpleName}", 12f, COLOR_MUTED))
+        }
+        return card
+    }
+
+    private fun showAimpStylePresetMenu(
+        anchor: View,
+        eq: android.media.audiofx.Equalizer,
+        bands: Int,
+        range: ShortArray,
+        currentValues: FloatArray,
+        title: TextView,
+        graph: EqualizerCurveView?,
+        prefs: android.content.SharedPreferences
+    ) {
+        val presets = listOf(
+            "Ровный" to floatArrayOf(0f,0f,0f,0f,0f,0f,0f,0f,0f,0f),
+            "Бас" to floatArrayOf(7f,6f,5f,3f,1f,0f,-1f,-1f,0f,1f),
+            "Глубокий бас" to floatArrayOf(9f,8f,6f,3f,1f,0f,0f,0f,0f,0f),
+            "Бас + высокие" to floatArrayOf(6f,5f,3f,0f,-1f,0f,2f,4f,5f,5f),
+            "Рок" to floatArrayOf(4f,3f,1f,-1f,-2f,1f,3f,4f,4f,4f),
+            "Поп" to floatArrayOf(-1f,1f,3f,4f,2f,0f,-1f,-1f,1f,2f),
+            "Джаз" to floatArrayOf(3f,2f,1f,2f,-1f,-1f,0f,2f,3f,4f),
+            "Классика" to floatArrayOf(4f,3f,2f,1f,-1f,-1f,0f,2f,3f,4f),
+            "Вокал" to floatArrayOf(-3f,-2f,0f,3f,4f,4f,2f,0f,-1f,-2f),
+            "Электроника" to floatArrayOf(5f,4f,2f,0f,-1f,2f,0f,2f,4f,5f),
+            "Хип-хоп" to floatArrayOf(6f,5f,2f,3f,-1f,1f,-1f,2f,4f,4f)
+        )
+        fun applyLevels(levels: FloatArray, name: String) {
+            for (i in 0 until bands) {
+                val point = if (bands <= 1) 4.5f else i.toFloat() * 9f / (bands - 1)
+                val left = point.toInt().coerceIn(0, 9)
+                val right = (left + 1).coerceAtMost(9)
+                val db = levels[left] + (levels[right] - levels[left]) * (point - left)
+                val level = (db * 100f).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                eq.setBandLevel(i.toShort(), level)
+                currentValues[i] = level / 100f
+                graph?.updateBand(i, currentValues[i])
+            }
+            eq.enabled = true
+            title.text = name
+        }
+        PopupMenu(this, anchor).apply {
+            presets.forEach { (name, levels) ->
+                menu.add(name).setOnMenuItemClickListener { applyLevels(levels, name); true }
+            }
+            prefs.all.filterKeys { it.startsWith("custom_") }.toSortedMap().forEach { (key, raw) ->
+                menu.add(key.removePrefix("custom_")).setOnMenuItemClickListener {
+                    runCatching {
+                        val rawText = raw as String
+                        val savedLevels: JSONArray
+                        val savedPreamp: Int?
+                        if (rawText.trimStart().startsWith("{")) {
+                            val obj = JSONObject(rawText)
+                            savedLevels = obj.optJSONArray("bands") ?: JSONArray()
+                            savedPreamp = if (obj.has("preamp")) obj.optInt("preamp", 150) else null
+                        } else {
+                            savedLevels = JSONArray(rawText)
+                            savedPreamp = null
+                        }
+                        for (i in 0 until minOf(bands, savedLevels.length())) {
+                            val level = savedLevels.getInt(i).coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                            eq.setBandLevel(i.toShort(), level)
+                            currentValues[i] = level / 100f
+                            graph?.updateBand(i, currentValues[i])
+                        }
+                        if (savedPreamp != null) prefs.edit().putInt("preamp", savedPreamp.coerceIn(0, 300)).apply()
+                        title.text = key.removePrefix("custom_")
+                        eq.enabled = true
+                    }
+                    true
+                }
+            }
+            show()
         }
     }
 

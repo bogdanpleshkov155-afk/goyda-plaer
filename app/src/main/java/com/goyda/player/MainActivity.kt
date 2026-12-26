@@ -1064,9 +1064,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun goydaText(value: String): String {
         val language = themePrefs.getString("app_language", "ru") ?: "ru"
-        // В иностранных локализациях сначала переводим нейтральную исходную подпись:
-        // русские мемные названия не должны ломать английский/немецкий интерфейс.
-        return if (language == "ru") brandedText(value) else translateUi(value)
+        val goydaMode = (themePrefs.getString("interface_wording_mode", "goyda") ?: "goyda") == "goyda"
+        if (language == "ru") return if (goydaMode) brandedText(value) else value
+        val source = if (goydaMode) brandedText(value) else value
+        val translated = translateUi(source)
+        if (!goydaMode) return translated
+        val localizedBrand = when (language) {
+            "en" -> mapOf("Home" to "Goyda HQ", "Favorites" to "Gold stash", "Artists" to "Stage legends", "Albums" to "Vibe collections", "Tracks" to "All the Goyda", "Queue" to "Up next", "Listening history" to "Goyda chronicles", "Playback statistics" to "Goyda stats", "Appearance" to "Goyda style", "Create playlist" to "Build a Goyda mix", "Scan for new songs" to "Find fresh Goyda", "Random track" to "Goyda of the day")
+            "uk" -> mapOf("Головна" to "Штаб Гойди", "Обране" to "Золотий фонд", "Виконавці" to "Легенди сцени", "Альбоми" to "Колекції вайбу", "Треки" to "Уся гойда", "Черга" to "На підході", "Зовнішній вигляд" to "Стиль Гойди")
+            "de" -> mapOf("Startseite" to "Goyda-Zentrale", "Favoriten" to "Goldfundus", "Interpreten" to "Bühnenlegenden", "Alben" to "Vibe-Sammlungen", "Titel" to "Alle Goyda", "Warteschlange" to "Als Nächstes", "Darstellung" to "Goyda-Stil")
+            "fr" -> mapOf("Accueil" to "QG Goyda", "Favoris" to "Trésor doré", "Artistes" to "Légendes de scène", "Albums" to "Collections de vibe", "Titres" to "Toute la Goyda", "File d’attente" to "À suivre", "Apparence" to "Style Goyda")
+            "es" -> mapOf("Inicio" to "Cuartel Goyda", "Favoritos" to "Tesoro dorado", "Artistas" to "Leyendas del escenario", "Álbumes" to "Colecciones de vibra", "Pistas" to "Toda la Goyda", "Cola" to "A continuación", "Apariencia" to "Estilo Goyda")
+            "pl" -> mapOf("Strona główna" to "Sztab Goydy", "Ulubione" to "Złoty skarbiec", "Wykonawcy" to "Legendy sceny", "Albumy" to "Kolekcje klimatu", "Utwory" to "Cała Goyda", "Kolejka" to "W następnej kolejności", "Wygląd" to "Styl Goydy")
+            "pt-BR" -> mapOf("Início" to "QG da Goyda", "Favoritos" to "Tesouro dourado", "Artistas" to "Lendas do palco", "Álbuns" to "Coleções de vibe", "Faixas" to "Toda a Goyda", "Fila" to "A seguir", "Aparência" to "Estilo Goyda")
+            "ru_pre1918" -> mapOf("Штаб-квартира" to "Штабъ музыкальный", "Золотой фонд" to "Золотой запасъ", "Легенды сцены" to "Легенды подмостковъ", "Коллекции вайба" to "Собранія настроенія", "Вся гойда" to "Вся гойда", "На подходе" to "На подходѣ")
+            "cu" -> mapOf("Штаб-квартира" to "Чертогъ пѣсней", "Золотой фонд" to "Сокровищница пѣснопѣній", "Легенды сцены" to "Пѣвцы прославленныя", "Коллекции вайба" to "Собранія напѣвовъ", "Вся гойда" to "Всѣ пѣснопѣнія")
+            else -> mapOf("Штаб-квартира" to "Град музыкальный", "Золотой фонд" to "Сокровищница летописца", "Легенды сцены" to "Сказители славные", "Коллекции вайба" to "Собрания напевов", "Вся гойда" to "Все напевы")
+        }
+        return localizedBrand[translated] ?: translated
     }
 
     private fun translateUi(value: String): String {

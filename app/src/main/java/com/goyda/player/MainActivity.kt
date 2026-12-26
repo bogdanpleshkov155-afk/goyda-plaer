@@ -1062,7 +1062,12 @@ class MainActivity : AppCompatActivity() {
     // Фирменные формулировки Goyda: только там, где они не мешают ясности интерфейса.
     // Названия приложения, технических функций и стандартных разделов остаются привычными.
 
-    private fun goydaText(value: String): String = translateUi(brandedText(value))
+    private fun goydaText(value: String): String {
+        val language = themePrefs.getString("app_language", "ru") ?: "ru"
+        // В иностранных локализациях сначала переводим нейтральную исходную подпись:
+        // русские мемные названия не должны ломать английский/немецкий интерфейс.
+        return if (language == "ru") brandedText(value) else translateUi(value)
+    }
 
     private fun translateUi(value: String): String {
         val language = themePrefs.getString("app_language", "ru") ?: "ru"
@@ -1115,7 +1120,164 @@ class MainActivity : AppCompatActivity() {
             "pl" to mapOf("Главная" to "Strona główna", "Библиотека" to "Biblioteka", "Избранное" to "Ulubione", "Плейлисты" to "Playlisty", "Исполнители" to "Wykonawcy", "Альбомы" to "Albumy", "Треки" to "Utwory", "Жанры" to "Gatunki", "Папки" to "Foldery", "Настройки" to "Ustawienia", "Внешний вид" to "Wygląd", "Персонализация" to "Personalizacja", "Режим оформления" to "Motyw", "Светлая" to "Jasny", "Тёмная" to "Ciemny", "Как в системе" to "Jak w systemie", "Стиль названий интерфейса" to "Styl nazw interfejsu", "Гойда-режим" to "Tryb Goyda", "Обычные названия" to "Standardowe nazwy", "Язык интерфейса" to "Język aplikacji", "Сохранить" to "Zapisz", "Отмена" to "Anuluj", "Применить" to "Zastosuj", "Удалить" to "Usuń", "Поиск" to "Szukaj", "Очередь" to "Kolejka", "История прослушиваний" to "Historia odtwarzania", "Звук и переходы" to "Dźwięk i przejścia", "Сканировать новые песни" to "Szukaj nowych utworów", "Случайная песня" to "Losowy utwór", "Перемешать" to "Losowo", "Ничего не воспроизводится" to "Nic nie jest odtwarzane", "Достижения" to "Osiągnięcia"),
             "pt-BR" to mapOf("Главная" to "Início", "Библиотека" to "Biblioteca", "Избранное" to "Favoritos", "Плейлисты" to "Playlists", "Исполнители" to "Artistas", "Альбомы" to "Álbuns", "Треки" to "Faixas", "Жанры" to "Gêneros", "Папки" to "Pastas", "Настройки" to "Configurações", "Внешний вид" to "Aparência", "Персонализация" to "Personalização", "Режим оформления" to "Tema", "Светлая" to "Claro", "Тёмная" to "Escuro", "Как в системе" to "Como no sistema", "Стиль названий интерфейса" to "Estilo dos nomes", "Гойда-режим" to "Modo Goyda", "Обычные названия" to "Nomes padrão", "Язык интерфейса" to "Idioma do aplicativo", "Сохранить" to "Salvar", "Отмена" to "Cancelar", "Применить" to "Aplicar", "Удалить" to "Excluir", "Поиск" to "Pesquisar", "Очередь" to "Fila", "История прослушиваний" to "Histórico de reprodução", "Звук и переходы" to "Áudio e transições", "Сканировать новые песни" to "Procurar novas músicas", "Случайная песня" to "Faixa aleatória", "Перемешать" to "Embaralhar", "Ничего не воспроизводится" to "Nada está tocando", "Достижения" to "Conquistas")
         )
-        return translations[language]?.get(value) ?: value
+        translations[language]?.get(value)?.let { return it }
+
+        // Дополнительные подписи и пояснения, встречающиеся в настройках,
+        // плеере, списках и диалогах. Переводим только известные фразы;
+        // пользовательские названия песен и исполнителей остаются нетронутыми.
+        val common = when (language) {
+            "en" -> mapOf(
+                "Твоя музыка. Твои правила." to "Your music. Your rules.",
+                "Свой ритм • своя гойда" to "Your rhythm • your Goyda",
+                "СВОЙ РИТМ  •  СВОЯ ГОЙДА" to "YOUR RHYTHM  •  YOUR GOYDA",
+                "Готов к разгону" to "Ready to play", "Выбери песню из плейлиста" to "Choose a playlist track",
+                "Текст песни" to "Lyrics", "Ничего не воспроизводится" to "Nothing is playing",
+                "О песне" to "Track information", "Предыдущий трек" to "Previous track",
+                "Следующий трек" to "Next track", "Воспроизведение / пауза" to "Play / pause",
+                "Сбросить скорость" to "Reset speed", "Сбросить тональность" to "Reset pitch",
+                "Длительность" to "Duration", "Скорость" to "Speed", "Тональность" to "Pitch",
+                "Пока ничего нет" to "Nothing here yet", "История появится после начала воспроизведения песен." to "History will appear after you play some tracks.",
+                "Статистика появится после прослушивания музыки." to "Statistics will appear after you listen to music.",
+                "Настройки сохраняются автоматически." to "Settings are saved automatically.",
+                "Настрой внешний вид Goyda Player отдельно от остальных функций." to "Customize Goyda Player independently from other features.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "COLOR PALETTE", "СВОИ ЦВЕТА" to "CUSTOM COLORS",
+                "УВЕДОМЛЕНИЯ И ЭКРАН БЛОКИРОВКИ" to "NOTIFICATIONS AND LOCK SCREEN",
+                "КОМПОНОВКА И ЭЛЕМЕНТЫ" to "LAYOUT AND ELEMENTS",
+                "МУЗЫКАЛЬНЫЕ РЕЖИМЫ  •  ВЫБИРАЙ ПО-СВОЕМУ" to "MUSIC MODES • MAKE IT YOURS",
+                "ТВОИ ДОСТИЖЕНИЯ" to "YOUR ACHIEVEMENTS",
+                "Найдено секретов" to "Secrets found", "Проверка ещё не запускалась." to "The check has not been run yet.",
+                "Сканировать новые песни" to "Scan for new songs", "Ищу текст песни…" to "Searching for lyrics…",
+                "Закрыть" to "Close", "Готово" to "Done", "Выбрать файл" to "Choose file",
+                "Импорт настроек" to "Import settings", "Экспорт настроек" to "Export settings",
+                "Сбросить" to "Reset", "Создать плейлист" to "Create playlist",
+                "Добавить песни" to "Add tracks", "Переименовать" to "Rename", "Удалить плейлист" to "Delete playlist",
+                "Плейлист по умолчанию" to "Default playlist", "Мои сборники" to "My playlists",
+                "Папки" to "Folders", "Исполнители" to "Artists", "Альбомы" to "Albums",
+                "Треки" to "Tracks", "Жанры" to "Genres", "Избранное" to "Favorites",
+                "Очередь" to "Queue", "Закладки" to "Bookmarks", "Статистика разгона" to "Playback statistics",
+                "Летопись прослушиваний" to "Listening history", "Зал славы" to "Hall of Fame",
+                "Аудиоконвертер" to "Audio converter", "Эквалайзер" to "Equalizer",
+                "Настройки воспроизведения" to "Playback settings", "Настройка главного экрана" to "Home screen layout",
+                "Передача музыки на устройства" to "Cast music to devices", "Чёрный список песен" to "Blocked tracks",
+                "Поиск одинаковых файлов" to "Find duplicate files", "Персонализация" to "Personalization",
+                "Звук и переходы" to "Audio and transitions", "Общая статистика" to "Overall statistics",
+                "Внешний вид" to "Appearance", "Тёмная" to "Dark", "Светлая" to "Light",
+                "Как в системе" to "System default", "Сохранить" to "Save", "Отмена" to "Cancel",
+                "Применить" to "Apply", "Удалить" to "Delete", "Поиск" to "Search"
+            )
+            "uk" -> mapOf(
+                "Твоя музыка. Твои правила." to "Твоя музика. Твої правила.",
+                "Готов к разгону" to "Готовий до відтворення", "Выбери песню из плейлиста" to "Обери пісню зі списку",
+                "Текст песни" to "Текст пісні", "Ничего не воспроизводится" to "Нічого не відтворюється",
+                "О песне" to "Про пісню", "Предыдущий трек" to "Попередній трек",
+                "Следующий трек" to "Наступний трек", "Воспроизведение / пауза" to "Відтворення / пауза",
+                "Сбросить скорость" to "Скинути швидкість", "Сбросить тональность" to "Скинути тональність",
+                "Длительность" to "Тривалість", "Скорость" to "Швидкість", "Тональность" to "Тональність",
+                "Пока ничего нет" to "Поки що нічого немає", "Настройки сохраняются автоматически." to "Налаштування зберігаються автоматично.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "КОЛЬОРОВА ПАЛІТРА", "СВОИ ЦВЕТА" to "ВЛАСНІ КОЛЬОРИ",
+                "ТВОИ ДОСТИЖЕНИЯ" to "ТВОЇ ДОСЯГНЕННЯ", "Текст песни" to "Текст пісні",
+                "Закрыть" to "Закрити", "Готово" to "Готово", "Выбрать файл" to "Вибрати файл",
+                "Создать плейлист" to "Створити плейлист", "Добавить песни" to "Додати пісні",
+                "Переименовать" to "Перейменувати", "Удалить плейлист" to "Видалити плейлист",
+                "Плейлист по умолчанию" to "Плейлист за замовчуванням", "Мои сборники" to "Мої добірки",
+                "Закладки" to "Закладки", "Зал славы" to "Зала слави", "Аудиоконвертер" to "Аудіоконвертер",
+                "Эквалайзер" to "Еквалайзер", "Настройки воспроизведения" to "Налаштування відтворення",
+                "Настройка главного экрана" to "Налаштування головного екрана", "Сохранить" to "Зберегти",
+                "Отмена" to "Скасувати", "Применить" to "Застосувати", "Удалить" to "Видалити"
+            )
+            "de" -> mapOf(
+                "Твоя музыка. Твои правила." to "Deine Musik. Deine Regeln.",
+                "Готов к разгону" to "Bereit zur Wiedergabe", "Выбери песню из плейлиста" to "Titel aus der Playlist wählen",
+                "Текст песни" to "Liedtext", "Ничего не воспроизводится" to "Keine Wiedergabe",
+                "О песне" to "Titelinformationen", "Предыдущий трек" to "Vorheriger Titel",
+                "Следующий трек" to "Nächster Titel", "Воспроизведение / пауза" to "Wiedergabe / Pause",
+                "Сбросить скорость" to "Geschwindigkeit zurücksetzen", "Сбросить тональность" to "Tonhöhe zurücksetzen",
+                "Длительность" to "Dauer", "Скорость" to "Geschwindigkeit", "Тональность" to "Tonhöhe",
+                "Пока ничего нет" to "Noch nichts vorhanden", "Настройки сохраняются автоматически." to "Einstellungen werden automatisch gespeichert.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "FARBPALETTE", "СВОИ ЦВЕТА" to "EIGENE FARBEN",
+                "ТВОИ ДОСТИЖЕНИЯ" to "DEINE ERFOLGE", "Закрыть" to "Schließen", "Готово" to "Fertig",
+                "Выбрать файл" to "Datei auswählen", "Создать плейлист" to "Wiedergabeliste erstellen",
+                "Добавить песни" to "Titel hinzufügen", "Переименовать" to "Umbenennen",
+                "Удалить плейлист" to "Wiedergabeliste löschen", "Зал славы" to "Ruhmeshalle",
+                "Аудиоконвертер" to "Audiokonverter", "Эквалайзер" to "Equalizer",
+                "Настройки воспроизведения" to "Wiedergabeeinstellungen", "Сохранить" to "Speichern",
+                "Отмена" to "Abbrechen", "Применить" to "Anwenden", "Удалить" to "Löschen"
+            )
+            "fr" -> mapOf(
+                "Твоя музыка. Твои правила." to "Votre musique. Vos règles.",
+                "Готов к разгону" to "Prêt à écouter", "Выбери песню из плейлиста" to "Choisissez un titre dans la liste",
+                "Текст песни" to "Paroles", "Ничего не воспроизводится" to "Aucune lecture en cours",
+                "О песне" to "Informations sur le titre", "Предыдущий трек" to "Titre précédent",
+                "Следующий трек" to "Titre suivant", "Воспроизведение / пауза" to "Lecture / pause",
+                "Сбросить скорость" to "Réinitialiser la vitesse", "Сбросить тональность" to "Réinitialiser la tonalité",
+                "Длительность" to "Durée", "Скорость" to "Vitesse", "Тональность" to "Tonalité",
+                "Пока ничего нет" to "Rien pour le moment", "Настройки сохраняются автоматически." to "Les paramètres sont enregistrés automatiquement.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "PALETTE DE COULEURS", "СВОИ ЦВЕТА" to "COULEURS PERSONNALISÉES",
+                "ТВОИ ДОСТИЖЕНИЯ" to "VOS SUCCÈS", "Закрыть" to "Fermer", "Готово" to "Terminé",
+                "Выбрать файл" to "Choisir un fichier", "Создать плейлист" to "Créer une liste de lecture",
+                "Добавить песни" to "Ajouter des titres", "Переименовать" to "Renommer",
+                "Удалить плейлист" to "Supprimer la liste", "Зал славы" to "Temple de la renommée",
+                "Аудиоконвертер" to "Convertisseur audio", "Эквалайзер" to "Égaliseur",
+                "Настройки воспроизведения" to "Paramètres de lecture", "Сохранить" to "Enregistrer",
+                "Отмена" to "Annuler", "Применить" to "Appliquer", "Удалить" to "Supprimer"
+            )
+            "es" -> mapOf(
+                "Твоя музыка. Твои правила." to "Tu música. Tus reglas.",
+                "Готов к разгону" to "Listo para reproducir", "Выбери песню из плейлиста" to "Elige una canción de la lista",
+                "Текст песни" to "Letra", "Ничего не воспроизводится" to "No se está reproduciendo nada",
+                "О песне" to "Información de la canción", "Предыдущий трек" to "Pista anterior",
+                "Следующий трек" to "Pista siguiente", "Воспроизведение / пауза" to "Reproducir / pausar",
+                "Сбросить скорость" to "Restablecer velocidad", "Сбросить тональность" to "Restablecer tono",
+                "Длительность" to "Duración", "Скорость" to "Velocidad", "Тональность" to "Tono",
+                "Пока ничего нет" to "Todavía no hay nada", "Настройки сохраняются автоматически." to "La configuración se guarda automáticamente.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "PALETA DE COLORES", "СВОИ ЦВЕТА" to "COLORES PERSONALIZADOS",
+                "ТВОИ ДОСТИЖЕНИЯ" to "TUS LOGROS", "Закрыть" to "Cerrar", "Готово" to "Listo",
+                "Выбрать файл" to "Elegir archivo", "Создать плейлист" to "Crear lista de reproducción",
+                "Добавить песни" to "Añadir canciones", "Переименовать" to "Renombrar",
+                "Удалить плейлист" to "Eliminar lista", "Зал славы" to "Salón de la fama",
+                "Аудиоконвертер" to "Convertidor de audio", "Эквалайзер" to "Ecualizador",
+                "Настройки воспроизведения" to "Ajustes de reproducción", "Сохранить" to "Guardar",
+                "Отмена" to "Cancelar", "Применить" to "Aplicar", "Удалить" to "Eliminar"
+            )
+            "pl" -> mapOf(
+                "Твоя музыка. Твои правила." to "Twoja muzyka. Twoje zasady.",
+                "Готов к разгону" to "Gotowy do odtwarzania", "Выбери песню из плейлиста" to "Wybierz utwór z playlisty",
+                "Текст песни" to "Tekst utworu", "Ничего не воспроизводится" to "Nic nie jest odtwarzane",
+                "О песне" to "Informacje o utworze", "Предыдущий трек" to "Poprzedni utwór",
+                "Следующий трек" to "Następny utwór", "Воспроизведение / пауза" to "Odtwarzaj / pauza",
+                "Сбросить скорость" to "Resetuj prędkość", "Сбросить тональность" to "Resetuj tonację",
+                "Длительность" to "Czas trwania", "Скорость" to "Prędkość", "Тональность" to "Tonacja",
+                "Пока ничего нет" to "Na razie nic tu nie ma", "Настройки сохраняются автоматически." to "Ustawienia zapisują się automatycznie.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "PALETA KOLORÓW", "СВОИ ЦВЕТА" to "WŁASNE KOLORY",
+                "ТВОИ ДОСТИЖЕНИЯ" to "TWOJE OSIĄGNIĘCIA", "Закрыть" to "Zamknij", "Готово" to "Gotowe",
+                "Выбрать файл" to "Wybierz plik", "Создать плейлист" to "Utwórz playlistę",
+                "Добавить песни" to "Dodaj utwory", "Переименовать" to "Zmień nazwę",
+                "Удалить плейлист" to "Usuń playlistę", "Зал славы" to "Galeria sławy",
+                "Аудиоконвертер" to "Konwerter audio", "Эквалайзер" to "Korektor",
+                "Настройки воспроизведения" to "Ustawienia odtwarzania", "Сохранить" to "Zapisz",
+                "Отмена" to "Anuluj", "Применить" to "Zastosuj", "Удалить" to "Usuń"
+            )
+            "pt-BR" -> mapOf(
+                "Твоя музыка. Твои правила." to "Sua música. Suas regras.",
+                "Готов к разгону" to "Pronto para tocar", "Выбери песню из плейлиста" to "Escolha uma faixa da playlist",
+                "Текст песни" to "Letra da música", "Ничего не воспроизводится" to "Nada está tocando",
+                "О песне" to "Informações da faixa", "Предыдущий трек" to "Faixa anterior",
+                "Следующий трек" to "Próxima faixa", "Воспроизведение / пауза" to "Reproduzir / pausar",
+                "Сбросить скорость" to "Redefinir velocidade", "Сбросить тональность" to "Redefinir tom",
+                "Длительность" to "Duração", "Скорость" to "Velocidade", "Тональность" to "Tom",
+                "Пока ничего нет" to "Ainda não há nada", "Настройки сохраняются автоматически." to "As configurações são salvas automaticamente.",
+                "ЦВЕТОВАЯ ПАЛИТРА" to "PALETA DE CORES", "СВОИ ЦВЕТА" to "CORES PERSONALIZADAS",
+                "ТВОИ ДОСТИЖЕНИЯ" to "SUAS CONQUISTAS", "Закрыть" to "Fechar", "Готово" to "Concluído",
+                "Выбрать файл" to "Escolher arquivo", "Создать плейлист" to "Criar playlist",
+                "Добавить песни" to "Adicionar faixas", "Переименовать" to "Renomear",
+                "Удалить плейлист" to "Excluir playlist", "Зал славы" to "Hall da fama",
+                "Аудиоконвертер" to "Conversor de áudio", "Эквалайзер" to "Equalizador",
+                "Настройки воспроизведения" to "Configurações de reprodução", "Сохранить" to "Salvar",
+                "Отмена" to "Cancelar", "Применить" to "Aplicar", "Удалить" to "Excluir"
+            )
+            else -> emptyMap()
+        }
+        return common[value] ?: value
     }
 
     private fun brandedText(value: String): String {

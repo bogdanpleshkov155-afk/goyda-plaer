@@ -257,6 +257,8 @@ class MainActivity : AppCompatActivity() {
     private var speed = 1.0f
     private var pitch = 1.0f
     private var currentScreen = SCREEN_PLAYER
+    private var playerEqualizerPanel: View? = null
+    private var playerScreenScroll: ScrollView? = null
     private val drawerItemViews = mutableListOf<LinearLayout>()
     private var activeDrawerIndex = 0
     private var goydaLogoTapCount = 0
@@ -2803,6 +2805,8 @@ class MainActivity : AppCompatActivity() {
 
         val playerSurface = try { Color.parseColor(themePrefs.getString("player_surface_hex", "") ?: "") } catch (_: Exception) { COLOR_WHITE }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(playerSurface) }
+        playerScreenScroll = scroll
+        playerEqualizerPanel = null
         val backgroundUri = themePrefs.getString("player_background_image_uri", null)
         if (!backgroundUri.isNullOrBlank()) try {
             contentResolver.openInputStream(Uri.parse(backgroundUri))?.use { input ->
@@ -2995,6 +2999,9 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showLyricsScreen() }
         }
         body.addView(lyricsButton, matchWidth())
+
+        playerEqualizerPanel = buildPlayerEqualizerPanel()
+        body.addView(playerEqualizerPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
 
         val bottomInfo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         status = label("Готов к разгону", 12f, COLOR_MUTED)
@@ -6107,145 +6114,210 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEqualizer() {
-        setActiveDrawerItem(6)
+        if (currentScreen != SCREEN_PLAYER || playerEqualizerPanel == null) showPlayerScreen()
+        setActiveDrawerItem(0)
+        val panel = playerEqualizerPanel ?: return
+        playerScreenScroll?.post { playerScreenScroll?.smoothScrollTo(0, panel.top) }
+    }
+
+    private fun buildPlayerEqualizerPanel(): View {
+        val prefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+            background = goydaPanel(COLOR_TOOLBAR, 24)
+            elevation = dp(1).toFloat()
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("Эквалайзер", 19f, COLOR_DARK).apply {
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
         val sessionId = PlaybackService.audioSessionId
         if (sessionId <= 0) {
-            AlertDialog.Builder(this).setMessage(goydaText("Сначала запусти воспроизведение песни, затем открой эквалайзер."))
-                .setPositiveButton(goydaText("Понятно"), null).show()
-            return
+            header.addView(label("ОЖИДАНИЕ", 10f, COLOR_MUTED))
+            card.addView(header)
+            card.addView(label("Запусти песню — тогда эквалайзер подключится к аудиосессии.", 13f, COLOR_MUTED).apply {
+                setPadding(0, dp(6), 0, dp(10))
+            })
+            card.addView(Button(this).apply {
+                text = "Обновить эквалайзер"
+                isAllCaps = false
+                setOnClickListener {
+                    showPlayerScreen()
+                    playerEqualizerPanel?.let { panel -> playerScreenScroll?.post { playerScreenScroll?.smoothScrollTo(0, panel.top) } }
+                }
+            }, matchWidth())
+            return card
         }
+
         try {
             val eq = AudioEqualizer.get(sessionId)
-            val bands = eq.numberOfBands.toInt()
+            val bands = eq.numberOfBands.toInt().coerceAtLeast(1)
             val range = eq.bandLevelRange
-            val minDb = range[0] / 100f
-            val maxDb = range[1] / 100f
+            val minLevel = range[0].toInt()
+            val maxLevel = range[1].toInt()
+            val minDb = minLevel / 100f
+            val maxDb = maxLevel / 100f
             val frequencies = IntArray(bands) { eq.getCenterFreq(it.toShort()).coerceAtLeast(1) / 1000 }
-            val values = FloatArray(bands) { eq.getBandLevel(it.toShort()) / 100f }
-            val prefs = getSharedPreferences("equalizer_presets", MODE_PRIVATE)
-            val root = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(18), dp(8), dp(18), dp(14))
-                setBackgroundColor(COLOR_WHITE)
+            val saved = try { prefs.getString("active_levels", null)?.let { JSONArray(it) } } catch (_: Exception) { null }
+            if (saved != null) {
+                for (i in 0 until minOf(bands, saved.length())) {
+                    eq.setBandLevel(i.toShort(), saved.optInt(i, 0).coerceIn(minLevel, maxLevel).toShort())
+                }
             }
-            val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            header.addView(label("Эквалайзер", 22f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, dp(52), 1f))
-            val enabledSwitch = Switch(this).apply { isChecked = eq.enabled; setOnCheckedChangeListener { _, checked -> eq.enabled = checked } }
+            val levels = IntArray(bands) { eq.getBandLevel(it.toShort()).toInt() }
+            val bandSliders = mutableListOf<SeekBar>()
+            val bandValueViews = mutableListOf<TextView>()
+            var graphRef: EqualizerCurveView? = null
+
+            val enabledSwitch = Switch(this).apply {
+                isChecked = prefs.getBoolean("enabled", eq.enabled)
+                setOnCheckedChangeListener { _, checked ->
+                    eq.enabled = checked
+                    prefs.edit().putBoolean("enabled", checked).apply()
+                }
+            }
             header.addView(enabledSwitch)
-            root.addView(header)
-            var eqGraph: EqualizerCurveView? = null
+            card.addView(header)
+
             val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val presetName = label("Пользовательская настройка", 15f, COLOR_DARK).apply { setPadding(0, dp(8), 0, dp(8)) }
-            presetRow.addView(presetName, LinearLayout.LayoutParams(0, dp(48), 1f))
-            val presetMenu = TextView(this).apply {
-                text = "▾"
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(COLOR_DARK)
-                setOnClickListener { showEqPresetMenu(this, eq, bands, range, presetName, eqGraph) }
-            }
-            presetRow.addView(presetMenu, LinearLayout.LayoutParams(dp(48), dp(48)))
-            root.addView(presetRow)
+            val presetTitle = label(prefs.getString("active_preset_name", "Пользовательская настройка") ?: "Пользовательская настройка", 13f, COLOR_MUTED)
+            presetRow.addView(presetTitle, LinearLayout.LayoutParams(0, dp(40), 1f))
+            presetRow.addView(Button(this).apply {
+                text = "Профили ▾"
+                isAllCaps = false
+                setOnClickListener { showEqPresetMenu(this, eq, bands, range, presetTitle, graphRef, bandSliders, bandValueViews) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+            card.addView(presetRow)
+
             val graph = EqualizerCurveView(this).apply {
                 accentColor = COLOR_ORANGE
                 textColor = COLOR_MUTED
                 gridColor = COLOR_DIVIDER
-                setBands(frequencies, values, minDb, maxDb)
+                setBands(frequencies, FloatArray(bands) { levels[it] / 100f }, minDb, maxDb)
                 onBandChanged = { index, db ->
-                    val level = (db * 100f).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                    eq.setBandLevel(index.toShort(), level)
-                    values[index] = level / 100f
-                    presetName.text = "Пользовательская настройка"
+                    val level = (db * 100f).toInt().coerceIn(minLevel, maxLevel)
+                    eq.setBandLevel(index.toShort(), level.toShort())
+                    levels[index] = level
+                    prefs.edit().putString("active_levels", JSONArray().apply { levels.forEach { put(it) } }.toString())
+                        .putString("active_preset_name", "Пользовательская настройка").apply()
+                    presetTitle.text = "Пользовательская настройка"
+                    if (index < bandValueViews.size) bandValueViews[index].text = String.format(Locale.US, "%+.1f dB", level / 100f)
+                    if (index < bandSliders.size) bandSliders[index].progress = level - minLevel
                 }
             }
-            eqGraph = graph
-            root.addView(graph, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)))
-            root.addView(label("Баланс каналов пока не поддерживается текущим аудиодвижком", 12f, COLOR_MUTED).apply { setPadding(0, dp(10), 0, dp(2)) })
+            graphRef = graph
+            card.addView(graph, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(156)).apply {
+                topMargin = dp(2); bottomMargin = dp(4)
+            })
+
+            for (i in 0 until bands) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val frequency = frequencies[i]
+                val frequencyLabel = if (frequency >= 1000) (frequency / 1000.0).toString().removeSuffix(".0") + " кГц" else frequency.toString() + " Гц"
+                row.addView(label(frequencyLabel, 12f, COLOR_DARK), LinearLayout.LayoutParams(dp(58), dp(38)))
+                val valueView = label(String.format(Locale.US, "%+.1f dB", levels[i] / 100f), 11f, COLOR_MUTED).apply { gravity = Gravity.END }
+                val slider = SeekBar(this).apply {
+                    max = (maxLevel - minLevel).coerceAtLeast(1)
+                    progress = (levels[i] - minLevel).coerceIn(0, max)
+                    progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                            if (!fromUser) return
+                            val level = (minLevel + progress).coerceIn(minLevel, maxLevel)
+                            eq.setBandLevel(i.toShort(), level.toShort())
+                            levels[i] = level
+                            graph.updateBand(i, level / 100f)
+                            valueView.text = String.format(Locale.US, "%+.1f dB", level / 100f)
+                            presetTitle.text = "Пользовательская настройка"
+                            prefs.edit().putString("active_levels", JSONArray().apply { levels.forEach { put(it) } }.toString())
+                                .putString("active_preset_name", "Пользовательская настройка").apply()
+                        }
+                        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    })
+                }
+                bandSliders.add(slider)
+                bandValueViews.add(valueView)
+                row.addView(slider, LinearLayout.LayoutParams(0, dp(38), 1f))
+                row.addView(valueView, LinearLayout.LayoutParams(dp(58), dp(38)))
+                card.addView(row)
+            }
+
             val loudness = AudioEqualizer.loudnessEnhancer(sessionId)
-            val preampTitle = label("Предусиление", 14f, COLOR_DARK).apply { setPadding(0, dp(8), 0, dp(2)) }
-            root.addView(preampTitle)
-            val preamp = SeekBar(this).apply {
+            val preamp = prefs.getInt("preamp", 150).coerceIn(0, 300)
+            val preampLabel = label("Предусиление: " + String.format(Locale.US, "%+.1f dB", (preamp - 150) / 10f), 13f, COLOR_DARK)
+            card.addView(preampLabel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)).apply { topMargin = dp(8) })
+            card.addView(SeekBar(this).apply {
                 max = 300
-                progress = prefs.getInt("preamp", 150).coerceIn(0, 300)
-                loudness.setTargetGain((progress - 150) * 10)
-                loudness.enabled = progress != 150
+                progress = preamp
                 progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
                 thumbTintList = android.content.res.ColorStateList.valueOf(COLOR_ORANGE)
+                loudness.setTargetGain((progress - 150) * 10)
+                loudness.enabled = progress != 150
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        if (fromUser) {
-                            prefs.edit().putInt("preamp", progress).apply()
-                            loudness.setTargetGain((progress - 150) * 10)
-                            loudness.enabled = progress != 150
-                        }
+                        if (!fromUser) return
+                        prefs.edit().putInt("preamp", progress).apply()
+                        loudness.setTargetGain((progress - 150) * 10)
+                        loudness.enabled = progress != 150
+                        preampLabel.text = "Предусиление: " + String.format(Locale.US, "%+.1f dB", (progress - 150) / 10f)
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
-            }
-            root.addView(preamp, matchWidth())
-            val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
-            val offButton = Button(this).apply {
-                text = "OFF"
-                isAllCaps = false
-                setOnClickListener { eq.enabled = false; AudioEqualizer.disableSystemEffects(); enabledSwitch.isChecked = false }
-            }
-            bottom.addView(offButton, LinearLayout.LayoutParams(0, dp(48), 1f))
-            val autoButton = Button(this).apply {
-                text = "AUTO"
+            }, matchWidth())
+
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            actions.addView(Button(this).apply {
+                text = "Сброс"
                 isAllCaps = false
                 setOnClickListener {
                     for (i in 0 until bands) {
-                        eq.setBandLevel(i.toShort(), 0)
-                        graph.updateBand(i, 0f)
+                        levels[i] = 0.coerceIn(minLevel, maxLevel)
+                        eq.setBandLevel(i.toShort(), levels[i].toShort())
+                        bandSliders[i].progress = (levels[i] - minLevel).coerceIn(0, bandSliders[i].max)
+                        bandValueViews[i].text = String.format(Locale.US, "%+.1f dB", levels[i] / 100f)
+                        graph.updateBand(i, levels[i] / 100f)
                     }
-                    presetName.text = "Ровный"
+                    prefs.edit().putInt("preamp", 150).putString("active_levels", JSONArray().apply { levels.forEach { put(it) } }.toString())
+                        .putString("active_preset_name", "Ровный").apply()
+                    preampLabel.text = "Предусиление: +0.0 dB"
+                    presetTitle.text = "Ровный"
                     eq.enabled = true
                     enabledSwitch.isChecked = true
                 }
-            }
-            bottom.addView(autoButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            val effectsButton = Button(this).apply {
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            actions.addView(Button(this).apply {
+                text = "Сохранить профиль"
+                isAllCaps = false
+                setOnClickListener {
+                    val input = EditText(this@MainActivity).apply { hint = "Название профиля" }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Сохранить эквалайзер").setView(input)
+                        .setPositiveButton("Сохранить") { _, _ ->
+                            val name = input.text.toString().trim()
+                            if (name.isNotEmpty()) {
+                                prefs.edit().putString("custom_" + name, JSONArray().apply { levels.forEach { put(it) } }.toString())
+                                    .putString("active_preset_name", name).apply()
+                                presetTitle.text = name
+                            }
+                        }.setNegativeButton("Отмена", null).show()
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) })
+            actions.addView(Button(this).apply {
                 text = "FX"
                 isAllCaps = false
                 setOnClickListener { showSystemAudioEffects(sessionId) }
-            }
-            bottom.addView(effectsButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            root.addView(bottom)
-            AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(root) })
-                .setPositiveButton(goydaText("Готово"), null)
-                .setNeutralButton(goydaText("⋮"), null)
-                .show().also { dialog ->
-                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
-                        PopupMenu(this, it).apply {
-                            menu.add("Сохранить преднастройку").setOnMenuItemClickListener {
-                                val input = EditText(this@MainActivity).apply { hint = "Название преднастройки" }
-                                AlertDialog.Builder(this@MainActivity).setTitle(goydaText("Сохранить эквалайзер"))
-                                    .setView(input).setPositiveButton(goydaText("Сохранить")) { _, _ ->
-                                        val name = input.text.toString().trim()
-                                        if (name.isNotEmpty()) {
-                                            val json = JSONArray()
-                                            for (i in 0 until bands) json.put(eq.getBandLevel(i.toShort()).toInt())
-                                            prefs.edit().putString("custom_$name", json.toString()).apply()
-                                            presetName.text = name
-                                        }
-                                    }.setNegativeButton(goydaText("Отмена"), null).show()
-                                true
-                            }
-                            menu.add("Сбросить эквалайзер").setOnMenuItemClickListener {
-                                for (i in 0 until bands) { eq.setBandLevel(i.toShort(), 0); graph.updateBand(i, 0f) }
-                                presetName.text = "Ровный"
-                                true
-                            }
-                            show()
-                        }
-                    }
-                    eq.enabled = true
-                    enabledSwitch.isChecked = true
-                }
+            }, LinearLayout.LayoutParams(dp(48), dp(44)).apply { leftMargin = dp(6) })
+            card.addView(actions)
+            if (prefs.contains("enabled")) eq.enabled = prefs.getBoolean("enabled", true)
+            else prefs.edit().putBoolean("enabled", eq.enabled).apply()
+            return card
         } catch (e: Exception) {
-            AlertDialog.Builder(this).setMessage(goydaText("Эквалайзер недоступен: ${e.localizedMessage ?: e.javaClass.simpleName}"))
-                .setPositiveButton(goydaText("ОК"), null).show()
+            card.addView(header)
+            card.addView(label("Эквалайзер недоступен: " + (e.localizedMessage ?: e.javaClass.simpleName), 12f, COLOR_MUTED))
+            return card
         }
     }
 

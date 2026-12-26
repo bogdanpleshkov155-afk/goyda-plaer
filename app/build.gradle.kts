@@ -11,8 +11,8 @@ android {
         applicationId = "com.goyda.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 120
-        versionName = "0.8.14.5"
+        versionCode = 121
+        versionName = "0.8.14.6"
     }
 
     signingConfigs {

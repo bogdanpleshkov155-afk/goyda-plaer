@@ -3263,6 +3263,9 @@ class MainActivity : AppCompatActivity() {
         left.trim().compareTo(right.trim(), ignoreCase = true)
 
     private fun sortedTracks(source: List<Track>): List<Track> {
+        // MediaStore.DATE_ADDED is Unix time in SECONDS. Some providers can
+        // return 0 for older indexed files; fall back to DATE_MODIFIED for those
+        // entries so they do not get incorrectly pinned to the very bottom.
         val comparator: Comparator<Track> = when (sortField) {
             "artist" -> Comparator { left, right ->
                 compareLibraryText(left.artist, right.artist).takeIf { it != 0 }
@@ -3272,20 +3275,20 @@ class MainActivity : AppCompatActivity() {
                 compareLibraryText(left.album, right.album).takeIf { it != 0 }
                     ?: compareLibraryText(left.title, right.title)
             }
-            "dateAdded" -> compareBy<Track> { it.dateAdded }
+            "dateAdded" -> compareBy<Track> { it.dateAdded.takeIf { value -> value > 0L } ?: it.dateModified }
+                .thenBy { it.dateModified }
+                .thenBy { it.title.lowercase(Locale.ROOT) }
             "dateModified" -> compareBy<Track> { it.dateModified }
+                .thenBy { it.dateAdded }
+                .thenBy { it.title.lowercase(Locale.ROOT) }
             "duration" -> compareBy<Track> { it.durationMs }
+                .thenBy { it.title.lowercase(Locale.ROOT) }
             "year" -> compareBy<Track> { it.year }
+                .thenBy { it.title.lowercase(Locale.ROOT) }
             else -> Comparator { left, right -> compareLibraryText(left.title, right.title) }
         }
-        val textSort = sortField == "title" || sortField == "artist" || sortField == "album"
-        return if (textSort) {
-            source.sortedWith(comparator)
-        } else if (sortDescending) {
-            source.sortedWith(comparator.reversed())
-        } else {
-            source.sortedWith(comparator)
-        }
+        // The selected direction applies to EVERY sort type, including text.
+        return source.sortedWith(if (sortDescending) comparator.reversed() else comparator)
     }
 
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(52), 1f)

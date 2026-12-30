@@ -6589,6 +6589,28 @@ class MainActivity : AppCompatActivity() {
             }
         }
         body.addView(lyricsSettings, matchWidth())
+        val geniusSettings = Button(this).apply {
+            text = "КЛЮЧ GENIUS (НЕОБЯЗАТЕЛЬНО)"
+            setOnClickListener {
+                val field = EditText(this@MainActivity).apply {
+                    hint = "Genius access token"
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    setText(getSharedPreferences("lyrics_cache_v1", MODE_PRIVATE).getString("genius_access_token", ""))
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Genius API")
+                    .setMessage("Нужен личный access token. Плеер ищет совпадающую песню через API Genius, затем пытается получить текст с публичной страницы. Это может не работать, если Genius ограничит автоматический доступ.")
+                    .setView(field)
+                    .setPositiveButton("СОХРАНИТЬ") { _, _ ->
+                        LyricsRepository.saveGeniusAccessToken(this@MainActivity, field.text?.toString().orEmpty())
+                        lyricsForUri = null
+                        loadLyrics(uri, title, artist, album, (player.duration.coerceAtLeast(0L) / 1000L).toInt(), true)
+                    }
+                    .setNegativeButton("ОТМЕНА", null)
+                    .show()
+            }
+        }
+        body.addView(geniusSettings, matchWidth())
         lyricsStatusView = label("Ищу текст песни…", 13f, COLOR_MUTED)
         body.addView(lyricsStatusView, matchWidth())
         lyricsScroll = ScrollView(this).apply { isFillViewport = true }

@@ -2,6 +2,8 @@ package com.goyda.player
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
+import java.io.File
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +25,7 @@ internal object LyricsRepository {
     private const val USER_AGENT = "GoydaPlayer/0.8.14.8 (Android)"
     private data class Candidate(val score: Int, val result: LyricsResult)
 
-    fun get(context: Context, title: String, artist: String, album: String, durationSeconds: Int, forceRefresh: Boolean = false): LyricsResult? {
+    fun get(context: Context, title: String, artist: String, album: String, durationSeconds: Int, forceRefresh: Boolean = false, trackUri: Uri? = null): LyricsResult? {
         if (title.isBlank() || artist.isBlank()) return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = cacheKey(title, artist, album, durationSeconds)
@@ -34,7 +36,7 @@ internal object LyricsRepository {
         }
 
         // Local sidecar LRC is preferred because it can be edited by the user.
-        val local = findLocalLrc(context, title, artist)
+        val local = findLocalLrc(context, trackUri, title, artist)
         if (local != null) {
             prefs.edit().putString(key, toJson(local).toString()).apply()
             return local
@@ -76,11 +78,23 @@ internal object LyricsRepository {
         return result
     }
 
-    private fun findLocalLrc(context: Context, title: String, artist: String): LyricsResult? {
-        // Works for file:// sources; content:// sources are handled by online providers.
+    private fun findLocalLrc(context: Context, trackUri: Uri?, title: String, artist: String): LyricsResult? {
+        if (trackUri == null) return null
         return try {
-            val uri = Uri.parse("")
-            null
+            var path: String? = trackUri.path?.takeIf { trackUri.scheme == "file" }
+            if (path == null && trackUri.scheme == "content") {
+                context.contentResolver.query(trackUri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) path = cursor.getString(0)
+                }
+            }
+            val audio = path?.let(::File) ?: return null
+            val base = audio.nameWithoutExtension
+            val candidates = listOf(File(audio.parentFile, "$base.lrc"), File(audio.parentFile, "$title.lrc"), File(audio.parentFile, "$artist - $title.lrc"))
+            val file = candidates.distinctBy { it.absolutePath }.firstOrNull { it.isFile && it.canRead() } ?: return null
+            val lrc = file.readText(Charsets.UTF_8).trim()
+            if (lrc.isBlank()) return null
+            val synced = lrc.takeIf { hasLrcTags(it) }
+            LyricsResult(title, artist, stripLrc(lrc), synced, "Локальный LRC")
         } catch (_: Exception) { null }
     }
 
@@ -193,7 +207,7 @@ internal object LyricsRepository {
             val keyword = URLEncoder.encode("$artist $title", "UTF-8")
             val searchUrl = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=8&w=$keyword"
             val root = requestJson(searchUrl, mapOf("Referer" to "https://y.qq.com/")) as? JSONObject ?: return null
-            val songs = root.optJSONObject("data")?.optJSONObject("song")?.optJSONObject("list") ?: return null
+            val songs = root.optJSONObject("data")?.optJSONObject("song")?.optJSONArray("list") ?: return null
             val candidates = mutableListOf<Candidate>()
             for (i in 0 until songs.length()) {
                 val song = songs.optJSONObject(i) ?: continue

@@ -59,6 +59,12 @@ internal object LyricsRepository {
             searchMusixmatch(title, artist, musixmatchKey)?.let { return cache(prefs, key, it) }
         }
 
+        // Genius official API finds the matching song; lyrics are read from its public song page.
+        val geniusToken = prefs.getString("genius_access_token", null)?.trim().orEmpty()
+        if (geniusToken.isNotEmpty()) {
+            searchGenius(title, artist, geniusToken)?.let { return cache(prefs, key, it) }
+        }
+
         // Community-facing endpoints below are unofficial and may change or rate-limit.
         searchNetease(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
         searchKugou(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
@@ -136,6 +142,95 @@ internal object LyricsRepository {
             }
             null
         } catch (_: Exception) { null }
+    }
+
+    fun saveGeniusAccessToken(context: Context, token: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("genius_access_token", token.trim()).apply()
+    }
+
+    private fun searchGenius(title: String, artist: String, accessToken: String): LyricsResult? {
+        return try {
+            val searchUrl = Uri.parse("https://api.genius.com/search").buildUpon()
+                .appendQueryParameter("q", "$artist $title").build().toString()
+            val root = requestJson(searchUrl, mapOf("Authorization" to "Bearer $accessToken")) as? JSONObject ?: return null
+            val hits = root.optJSONObject("response")?.optJSONArray("hits") ?: return null
+            val candidates = mutableListOf<Pair<Int, Pair<String, String>>>()
+            val pages = mutableListOf<Pair<Int, String>>()
+            for (i in 0 until hits.length()) {
+                val result = hits.optJSONObject(i)?.optJSONObject("result") ?: continue
+                val trackName = result.optString("title")
+                val artistName = result.optJSONObject("primary_artist")?.optString("name").orEmpty()
+                val score = matchScore(title, artist, "", 0, trackName, artistName, "", 0)
+                val page = result.optString("url")
+                if (score >= 4 && page.startsWith("https://genius.com/")) {
+                    candidates.add(score to (trackName to artistName))
+                    pages.add(score to page)
+                }
+            }
+            for ((_, page) in pages.sortedByDescending { it.first }) {
+                val html = requestText(page) ?: continue
+                val lyrics = extractGeniusLyrics(html) ?: continue
+                val best = candidates.sortedByDescending { it.first }.firstOrNull()?.second ?: (title to artist)
+                return LyricsResult(best.first, best.second, lyrics, null, "Genius")
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
+    private fun requestText(address: String): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"; connectTimeout = 7000; readTimeout = 12000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+            }
+            if (connection.responseCode !in 200..299) return null
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) { null } finally { connection?.disconnect() }
+    }
+
+    private fun extractGeniusLyrics(html: String): String? {
+        val marker = "data-lyrics-container"
+        var from = 0
+        val chunks = mutableListOf<String>()
+        while (true) {
+            val markerAt = html.indexOf(marker, from, ignoreCase = true)
+            if (markerAt < 0) break
+            val openEnd = html.indexOf('>', markerAt)
+            if (openEnd < 0) break
+            var depth = 1
+            var pos = openEnd + 1
+            val start = pos
+            while (pos < html.length && depth > 0) {
+                val nextOpen = html.indexOf("<div", pos, ignoreCase = true)
+                val nextClose = html.indexOf("</div", pos, ignoreCase = true)
+                if (nextClose < 0) break
+                if (nextOpen >= 0 && nextOpen < nextClose) {
+                    depth++
+                    pos = html.indexOf('>', nextOpen).let { if (it < 0) html.length else it + 1 }
+                } else {
+                    depth--
+                    if (depth == 0) {
+                        chunks.add(html.substring(start, nextClose))
+                        pos = nextClose + 6
+                    } else {
+                        pos = html.indexOf('>', nextClose).let { if (it < 0) html.length else it + 1 }
+                    }
+                }
+            }
+            from = (pos + 1).coerceAtMost(html.length)
+        }
+        if (chunks.isEmpty()) return null
+        val decoded = chunks.joinToString("\n")
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'")
+            .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+        return decoded.takeIf { it.length > 30 }
     }
 
     private fun searchNetease(title: String, artist: String, duration: Int): LyricsResult? {

@@ -288,7 +288,7 @@ internal object LyricsRepository {
 
     private fun stripLrc(value: String): String = value.lineSequence()
         .map { it.replace(Regex("^\\s*\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\]"), "").trim() }
-        .filter { it.isNotBlank() }.joinToString("\\n")
+        .filter { it.isNotBlank() }.joinToString("\n")
 
     private fun cacheKey(title: String, artist: String, album: String, duration: Int): String {
         val raw = "${normalize(title)}|${normalize(artist)}|${normalize(album)}|$duration"

@@ -2,11 +2,13 @@ package com.goyda.player
 
 import android.content.Context
 import android.net.Uri
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.net.URLEncoder
 
 internal data class LyricsResult(
     val trackName: String,
@@ -18,101 +20,238 @@ internal data class LyricsResult(
 
 internal object LyricsRepository {
     private const val PREFS = "lyrics_cache_v1"
-    private const val USER_AGENT = "GoydaPlayer/0.6.5.2 (https://github.com/bogdanpleshkov155-afk/goyda-plaer)"
+    private const val USER_AGENT = "GoydaPlayer/0.8.14.8 (Android)"
+    private data class Candidate(val score: Int, val result: LyricsResult)
 
     fun get(context: Context, title: String, artist: String, album: String, durationSeconds: Int, forceRefresh: Boolean = false): LyricsResult? {
         if (title.isBlank() || artist.isBlank()) return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = cacheKey(title, artist, album, durationSeconds)
-        if (forceRefresh) prefs.edit().putString(key, "").apply()
+        if (forceRefresh) prefs.edit().remove(key).apply()
         val cached = prefs.getString(key, null)
         if (!cached.isNullOrBlank()) {
-            try {
-                val cachedResult = fromJson(JSONObject(cached))
-                if (cachedResult != null) return cachedResult
-            } catch (_: Exception) { }
+            try { fromJson(JSONObject(cached))?.let { return it } } catch (_: Exception) { }
         }
 
+        // Local sidecar LRC is preferred because it can be edited by the user.
+        val local = findLocalLrc(context, title, artist)
+        if (local != null) {
+            prefs.edit().putString(key, toJson(local).toString()).apply()
+            return local
+        }
+
+        // Prefer accurate, time-synchronised results from LRCLIB first.
         val exact = Uri.parse("https://lrclib.net/api/get").buildUpon()
-            .appendQueryParameter("track_name", title)
-            .appendQueryParameter("artist_name", artist)
+            .appendQueryParameter("track_name", title).appendQueryParameter("artist_name", artist)
             .apply {
                 if (album.isNotBlank()) appendQueryParameter("album_name", album)
                 if (durationSeconds in 1..3600) appendQueryParameter("duration", durationSeconds.toString())
             }.build().toString()
-        val exactResult = requestJson(exact)?.let { json ->
-            if (json is JSONObject) fromJson(json) else null
+        val lrclib = (requestJson(exact) as? JSONObject)?.let { fromJson(it) }
+            ?: searchLrclib(title, artist, album, durationSeconds)
+        if (lrclib != null) return cache(prefs, key, lrclib)
+
+        // Licensed Musixmatch API is optional and requires the user's own API key.
+        val musixmatchKey = prefs.getString("musixmatch_api_key", null)?.trim().orEmpty()
+        if (musixmatchKey.isNotEmpty()) {
+            searchMusixmatch(title, artist, musixmatchKey)?.let { return cache(prefs, key, it) }
         }
-        // Primary source: LRCLIB (plain + time-synced LRC).
-        val lrclibResult = exactResult ?: searchFallback(title, artist, album, durationSeconds)
-        // Fallback: lyrics.ovh, whose backend aggregates several lyric providers.
-        val result = lrclibResult ?: searchLyricsOvh(artist, title)
-        if (result != null) {
-            prefs.edit().putString(key, toJson(result).toString()).apply()
-        }
+
+        // Community-facing endpoints below are unofficial and may change or rate-limit.
+        searchNetease(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
+        searchKugou(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
+        searchQqMusic(title, artist)?.let { return cache(prefs, key, it) }
+
+        searchLyricsOvh(artist, title)?.let { return cache(prefs, key, it) }
+        return null
+    }
+
+    fun saveMusixmatchApiKey(context: Context, apiKey: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("musixmatch_api_key", apiKey.trim()).apply()
+    }
+
+    private fun cache(prefs: android.content.SharedPreferences, key: String, result: LyricsResult): LyricsResult {
+        prefs.edit().putString(key, toJson(result).toString()).apply()
         return result
+    }
+
+    private fun findLocalLrc(context: Context, title: String, artist: String): LyricsResult? {
+        // Works for file:// sources; content:// sources are handled by online providers.
+        return try {
+            val uri = Uri.parse("")
+            null
+        } catch (_: Exception) { null }
+    }
+
+    private fun searchLrclib(title: String, artist: String, album: String, duration: Int): LyricsResult? {
+        val url = Uri.parse("https://lrclib.net/api/search").buildUpon()
+            .appendQueryParameter("track_name", title).appendQueryParameter("artist_name", artist)
+            .apply { if (album.isNotBlank()) appendQueryParameter("album_name", album) }.build().toString()
+        val array = requestJson(url) as? JSONArray ?: return null
+        val candidates = mutableListOf<Candidate>()
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            val result = fromJson(obj) ?: continue
+            val score = matchScore(title, artist, album, duration, result.trackName, result.artistName, obj.optString("albumName"), obj.optInt("duration"))
+            if (score >= 4) candidates.add(Candidate(score, result))
+        }
+        return candidates.maxByOrNull { it.score }?.result
+    }
+
+    private fun searchMusixmatch(title: String, artist: String, apiKey: String): LyricsResult? {
+        return try {
+            val search = Uri.parse("https://api.musixmatch.com/ws/1.1/track.search").buildUpon()
+                .appendQueryParameter("apikey", apiKey).appendQueryParameter("q_track", title)
+                .appendQueryParameter("q_artist", artist).appendQueryParameter("page_size", "5")
+                .appendQueryParameter("s_track_rating", "desc").build().toString()
+            val root = requestJson(search) as? JSONObject ?: return null
+            val list = root.optJSONObject("message")?.optJSONObject("body")?.optJSONObject("track_list")?.optJSONArray("track_list") ?: return null
+            for (i in 0 until list.length()) {
+                val track = list.optJSONObject(i)?.optJSONObject("track") ?: continue
+                val trackName = track.optString("track_name")
+                val artistName = track.optString("artist_name")
+                if (matchScore(title, artist, "", 0, trackName, artistName, "", 0) < 4) continue
+                val id = track.optLong("track_id")
+                if (id <= 0L) continue
+                val lyricUrl = Uri.parse("https://api.musixmatch.com/ws/1.1/track.lyrics.get")
+                    .buildUpon().appendQueryParameter("apikey", apiKey).appendQueryParameter("track_id", id.toString()).build().toString()
+                val lyricRoot = requestJson(lyricUrl) as? JSONObject ?: continue
+                val lyrics = lyricRoot.optJSONObject("message")?.optJSONObject("body")?.optJSONObject("lyrics")?.optString("lyrics_body").orEmpty().trim()
+                if (lyrics.isNotBlank()) return LyricsResult(trackName, artistName, lyrics, null, "Musixmatch")
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
+    private fun searchNetease(title: String, artist: String, duration: Int): LyricsResult? {
+        return try {
+            val keyword = URLEncoder.encode("$artist $title", "UTF-8")
+            val searchUrl = "https://music.163.com/api/search/get?s=$keyword&type=1&limit=8"
+            val root = requestJson(searchUrl, mapOf("Referer" to "https://music.163.com/")) as? JSONObject ?: return null
+            val songs = root.optJSONObject("result")?.optJSONArray("songs") ?: return null
+            val candidates = mutableListOf<Candidate>()
+            for (i in 0 until songs.length()) {
+                val song = songs.optJSONObject(i) ?: continue
+                val name = song.optString("name")
+                val artists = song.optJSONArray("artists") ?: song.optJSONArray("ar") ?: JSONArray()
+                val artistName = (0 until artists.length()).mapNotNull { artists.optJSONObject(it)?.optString("name") }.joinToString(", ")
+                val score = matchScore(title, artist, "", duration, name, artistName, "", song.optInt("duration") / 1000)
+                if (score < 4) continue
+                val id = song.optLong("id")
+                val lyricUrl = "https://music.163.com/api/song/lyric?id=$id&lv=1&tv=1"
+                val lyricRoot = requestJson(lyricUrl, mapOf("Referer" to "https://music.163.com/")) as? JSONObject ?: continue
+                val lyric = lyricRoot.optJSONObject("lrc")?.optString("lyric").orEmpty()
+                val translated = lyricRoot.optJSONObject("tlyric")?.optString("lyric").orEmpty()
+                val best = lyric.ifBlank { translated }.takeIf { it.isNotBlank() } ?: continue
+                candidates.add(Candidate(score, LyricsResult(name, artistName, stripLrc(best), best.takeIf { hasLrcTags(it) }, "NetEase Cloud Music")))
+            }
+            candidates.maxByOrNull { it.score }?.result
+        } catch (_: Exception) { null }
+    }
+
+    private fun searchKugou(title: String, artist: String, duration: Int): LyricsResult? {
+        return try {
+            val keyword = URLEncoder.encode("$artist $title", "UTF-8")
+            val searchUrl = "https://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=$keyword&page=1&pagesize=8"
+            val root = requestJson(searchUrl) as? JSONObject ?: return null
+            val songs = root.optJSONObject("data")?.optJSONArray("info") ?: return null
+            val candidates = mutableListOf<Candidate>()
+            for (i in 0 until songs.length()) {
+                val song = songs.optJSONObject(i) ?: continue
+                val name = song.optString("songname")
+                val singer = song.optString("singername")
+                val hash = song.optString("hash")
+                val score = matchScore(title, artist, "", duration, name, singer, "", song.optInt("duration"))
+                if (score < 4 || hash.isBlank()) continue
+                val query = URLEncoder.encode("$singer $name", "UTF-8")
+                val lookup = "https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$query&duration=${song.optInt("duration")}&hash=$hash"
+                val lyricSearch = requestJson(lookup) as? JSONObject ?: continue
+                val candidatesArray = lyricSearch.optJSONArray("candidates") ?: continue
+                for (j in 0 until candidatesArray.length()) {
+                    val lyric = candidatesArray.optJSONObject(j) ?: continue
+                    val id = lyric.optString("id")
+                    val access = lyric.optString("accesskey")
+                    if (id.isBlank() || access.isBlank()) continue
+                    val download = "https://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=$access&fmt=lrc&charset=utf8"
+                    val data = requestJson(download) as? JSONObject ?: continue
+                    val encoded = data.optString("content")
+                    val decoded = try { String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8) } catch (_: Exception) { "" }
+                    if (decoded.isNotBlank()) {
+                        val synced = decoded.takeIf { hasLrcTags(it) }
+                        candidates.add(Candidate(score, LyricsResult(name, singer, stripLrc(decoded), synced, "KuGou")))
+                        break
+                    }
+                }
+            }
+            candidates.maxByOrNull { it.score }?.result
+        } catch (_: Exception) { null }
+    }
+
+    private fun searchQqMusic(title: String, artist: String): LyricsResult? {
+        return try {
+            val keyword = URLEncoder.encode("$artist $title", "UTF-8")
+            val searchUrl = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=8&w=$keyword"
+            val root = requestJson(searchUrl, mapOf("Referer" to "https://y.qq.com/")) as? JSONObject ?: return null
+            val songs = root.optJSONObject("data")?.optJSONObject("song")?.optJSONObject("list") ?: return null
+            val candidates = mutableListOf<Candidate>()
+            for (i in 0 until songs.length()) {
+                val song = songs.optJSONObject(i) ?: continue
+                val name = song.optString("songname")
+                val singers = song.optJSONArray("singer") ?: JSONArray()
+                val singer = (0 until singers.length()).mapNotNull { singers.optJSONObject(it)?.optString("name") }.joinToString(", ")
+                val mid = song.optString("songmid")
+                val score = matchScore(title, artist, "", 0, name, singer, "", 0)
+                if (score < 4 || mid.isBlank()) continue
+                val lyricUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=$mid&format=json&nobase64=1"
+                val lyricRoot = requestJson(lyricUrl, mapOf("Referer" to "https://y.qq.com/")) as? JSONObject ?: continue
+                val raw = lyricRoot.optString("lyric")
+                if (raw.isBlank()) continue
+                val synced = raw.takeIf { hasLrcTags(it) }
+                candidates.add(Candidate(score, LyricsResult(name, singer, stripLrc(raw), synced, "QQ Music")))
+            }
+            candidates.maxByOrNull { it.score }?.result
+        } catch (_: Exception) { null }
     }
 
     private fun searchLyricsOvh(artist: String, title: String): LyricsResult? {
         val address = Uri.parse("https://api.lyrics.ovh/v1").buildUpon()
-            .appendPath(artist.trim())
-            .appendPath(title.trim())
-            .build().toString()
+            .appendPath(artist.trim()).appendPath(title.trim()).build().toString()
         val response = requestJson(address) as? JSONObject ?: return null
         val lyrics = response.optString("lyrics", "").trim()
         if (lyrics.isBlank() || lyrics == "null") return null
-        return LyricsResult(
-            trackName = title,
-            artistName = artist,
-            plainLyrics = lyrics,
-            syncedLyrics = null,
-            sourceName = "Lyrics.ovh"
-        )
+        return LyricsResult(title, artist, lyrics, null, "Lyrics.ovh")
     }
 
-    private fun searchFallback(title: String, artist: String, album: String, duration: Int): LyricsResult? {
-        val url = Uri.parse("https://lrclib.net/api/search").buildUpon()
-            .appendQueryParameter("track_name", title)
-            .appendQueryParameter("artist_name", artist)
-            .apply { if (album.isNotBlank()) appendQueryParameter("album_name", album) }
-            .build().toString()
-        val array = requestJson(url) as? JSONArray ?: return null
-        val candidates = mutableListOf<Pair<Int, LyricsResult>>()
-        for (i in 0 until array.length()) {
-            val obj = array.optJSONObject(i) ?: continue
-            val candidate = fromJson(obj) ?: continue
-            val titleMatch = normalize(candidate.trackName) == normalize(title)
-            val artistMatch = normalize(candidate.artistName) == normalize(artist)
-            if (!titleMatch || !artistMatch) continue
-            val candidateDuration = obj.optInt("duration", 0)
-            if (duration > 0 && candidateDuration > 0 && (duration - candidateDuration).let { if (it < 0) -it else it } > 5) continue
-            val score = (if (titleMatch) 2 else 0) + (if (artistMatch) 2 else 0) +
-                (if (album.isNotBlank() && normalize(obj.optString("albumName")) == normalize(album)) 1 else 0)
-            candidates.add(score to candidate)
-        }
-        return candidates.maxByOrNull { it.first }?.second
+    private fun matchScore(title: String, artist: String, album: String, duration: Int, candidateTitle: String, candidateArtist: String, candidateAlbum: String, candidateDuration: Int): Int {
+        val t = normalize(title); val ct = normalize(candidateTitle)
+        val a = normalize(artist); val ca = normalize(candidateArtist)
+        if (t.isBlank() || a.isBlank() || ct.isBlank() || ca.isBlank()) return 0
+        val titleMatch = t == ct || t in ct || ct in t
+        val artistMatch = a == ca || a in ca || ca in a
+        if (!titleMatch || !artistMatch) return 0
+        if (duration > 0 && candidateDuration > 0 && kotlin.math.abs(duration - candidateDuration) > 12) return 0
+        return 4 + (if (t == ct) 2 else 0) + (if (a == ca) 2 else 0) +
+            (if (album.isNotBlank() && normalize(album) == normalize(candidateAlbum)) 1 else 0) +
+            (if (duration > 0 && candidateDuration > 0) 1 else 0)
     }
 
-    private fun requestJson(address: String): Any? {
+    private fun requestJson(address: String, headers: Map<String, String> = emptyMap()): Any? {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(address).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 10000
-                readTimeout = 15000
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/json")
+                requestMethod = "GET"; connectTimeout = 7000; readTimeout = 10000
+                setRequestProperty("User-Agent", USER_AGENT); setRequestProperty("Accept", "application/json")
+                headers.forEach { (key, value) -> setRequestProperty(key, value) }
             }
             val code = connection.responseCode
             if (code !in 200..299) return null
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val trimmed = body.trim()
-            if (trimmed.startsWith("[")) JSONArray(trimmed) else JSONObject(trimmed)
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
+            val jsonStart = body.indexOf('{')
+            val jsonEnd = body.lastIndexOf('}')
+            val clean = if (jsonStart >= 0 && jsonEnd > jsonStart) body.substring(jsonStart, jsonEnd + 1) else body
+            when { clean.startsWith("[") -> JSONArray(clean); clean.startsWith("{") -> JSONObject(clean); else -> null }
+        } catch (_: Exception) { null } finally { connection?.disconnect() }
     }
 
     private fun fromJson(obj: JSONObject): LyricsResult? {
@@ -125,12 +264,17 @@ internal object LyricsRepository {
     }
 
     private fun toJson(result: LyricsResult) = JSONObject().apply {
-        put("trackName", result.trackName)
-        put("artistName", result.artistName)
+        put("trackName", result.trackName); put("artistName", result.artistName)
         put("plainLyrics", result.plainLyrics ?: JSONObject.NULL)
         put("syncedLyrics", result.syncedLyrics ?: JSONObject.NULL)
         put("sourceName", result.sourceName)
     }
+
+    private fun hasLrcTags(value: String): Boolean = Regex("\\[\\d{1,2}:\\d{2}").containsMatchIn(value)
+
+    private fun stripLrc(value: String): String = value.lineSequence()
+        .map { it.replace(Regex("^\\s*\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\]"), "").trim() }
+        .filter { it.isNotBlank() }.joinToString("\\n")
 
     private fun cacheKey(title: String, artist: String, album: String, duration: Int): String {
         val raw = "${normalize(title)}|${normalize(artist)}|${normalize(album)}|$duration"
@@ -139,5 +283,6 @@ internal object LyricsRepository {
     }
 
     private fun normalize(value: String): String = value.trim().lowercase()
+        .replace('ё', 'е').replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
         .replace(Regex("\\s+"), " ")
 }

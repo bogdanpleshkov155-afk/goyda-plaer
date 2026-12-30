@@ -1,4 +1,4 @@
-name: Goyda Player 0.8.14.7 — Debug APK
+name: Goyda Player 0.8.14.8 — Debug APK
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: goyda-player-android-${{ github.ref }}-0.8.14.7
+  group: goyda-player-android-${{ github.ref }}-0.8.14.8
   cancel-in-progress: true
 
 jobs:
@@ -42,8 +42,8 @@ jobs:
           for file in settings.gradle.kts build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml "$SRC/MainActivity.kt" "$SRC/PlaybackService.kt" "$SRC/CreditsStore.kt" "$SRC/CreditsActivity.kt" app/src/main/assets/credits.json; do
             test -f "$file" || { echo "Missing $file"; exit 1; }
           done
-          grep -q 'versionName = "0.8.14.7"' app/build.gradle.kts
-          grep -q 'versionCode = 122' app/build.gradle.kts
+          grep -q 'versionName = "0.8.14.8"' app/build.gradle.kts
+          grep -q 'versionCode = 123' app/build.gradle.kts
           grep -q 'applicationId = "com.goyda.player"' app/build.gradle.kts
       - name: Build debug APK without signing secrets
         run: gradle --no-daemon --stacktrace assembleDebug
@@ -54,18 +54,18 @@ jobs:
           mkdir -p dist
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          cp "$APK" dist/Goyda-Player-0.8.14.7-DEBUG.apk
-          zip -qr dist/GoydaPlayer_0.8.14.7_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
-          test -s dist/Goyda-Player-0.8.14.7-DEBUG.apk
+          cp "$APK" dist/Goyda-Player-0.8.14.8-DEBUG.apk
+          zip -qr dist/GoydaPlayer_0.8.14.8_SOURCE.zip . -x '.git/*' '*/build/*' 'dist/*' '.gradle/*' 'goyda-upload-key.jks'
+          test -s dist/Goyda-Player-0.8.14.8-DEBUG.apk
       - name: Publish APK and source as a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v0.8.14.7-build-${GITHUB_RUN_NUMBER}"
+          TAG="v0.8.14.8-build-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
-            dist/Goyda-Player-0.8.14.7-DEBUG.apk \
-            dist/GoydaPlayer_0.8.14.7_SOURCE.zip \
-            --title "Goyda Player 0.8.14.7 (build ${GITHUB_RUN_NUMBER})" \
+            dist/Goyda-Player-0.8.14.8-DEBUG.apk \
+            dist/GoydaPlayer_0.8.14.8_SOURCE.zip \
+            --title "Goyda Player 0.8.14.8 (build ${GITHUB_RUN_NUMBER})" \
             --notes "Debug APK and source archive for commit ${GITHUB_SHA}. This is a debug-signed build; it may not install over an APK signed with a different certificate."

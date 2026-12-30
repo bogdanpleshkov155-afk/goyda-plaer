@@ -6567,6 +6567,28 @@ class MainActivity : AppCompatActivity() {
         }
         body.addView(label(title, 19f, COLOR_DARK).apply { typeface = Typeface.DEFAULT_BOLD }, matchWidth())
         body.addView(label(artist, 14f, COLOR_MUTED).apply { setPadding(0, dp(4), 0, dp(10)) }, matchWidth())
+        val lyricsSettings = Button(this).apply {
+            text = "КЛЮЧ MUSIXMATCH (НЕОБЯЗАТЕЛЬНО)"
+            setOnClickListener {
+                val field = EditText(this@MainActivity).apply {
+                    hint = "API key Musixmatch"
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    setText(getSharedPreferences("lyrics_cache_v1", MODE_PRIVATE).getString("musixmatch_api_key", ""))
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Musixmatch API")
+                    .setMessage("Официальный API требует личный ключ. Без него плеер продолжит искать в остальных базах.")
+                    .setView(field)
+                    .setPositiveButton("СОХРАНИТЬ") { _, _ ->
+                        LyricsRepository.saveMusixmatchApiKey(this@MainActivity, field.text?.toString().orEmpty())
+                        lyricsForUri = null
+                        loadLyrics(uri, title, artist, album, (player.duration.coerceAtLeast(0L) / 1000L).toInt(), true)
+                    }
+                    .setNegativeButton("ОТМЕНА", null)
+                    .show()
+            }
+        }
+        body.addView(lyricsSettings, matchWidth())
         lyricsStatusView = label("Ищу текст песни…", 13f, COLOR_MUTED)
         body.addView(lyricsStatusView, matchWidth())
         lyricsScroll = ScrollView(this).apply { isFillViewport = true }
@@ -6639,7 +6661,7 @@ class MainActivity : AppCompatActivity() {
         lyricsRows = emptyList()
         activeLyricsIndex = -1
         lyricsExecutor.execute {
-            val result = try { LyricsRepository.get(this, title, artist, album, duration, forceRefresh) } catch (_: Exception) { null }
+            val result = try { LyricsRepository.get(this, title, artist, album, duration, forceRefresh, Uri.parse(uri)) } catch (_: Exception) { null }
             runOnUiThread {
                 if (isFinishing || isDestroyed || requestToken != lyricsRequestToken || currentScreen != SCREEN_GROUPS || toolbarTitle.text != "Текст песни") return@runOnUiThread
                 if (result == null) {

@@ -6572,7 +6572,16 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 val field = EditText(this@MainActivity).apply {
                     hint = "API key Musixmatch"
-                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    // Обычное текстовое поле — сохраняем полную панель Gboard с буфером обмена,
+                    // как в поле GitHub-токена редактора благодарностей.
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isClickable = true
+                    isLongClickable = true
+                    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                    setSingleLine(true)
                     setText(getSharedPreferences("lyrics_cache_v1", MODE_PRIVATE).getString("musixmatch_api_key", ""))
                 }
                 AlertDialog.Builder(this@MainActivity)
@@ -6594,7 +6603,16 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 val field = EditText(this@MainActivity).apply {
                     hint = "Genius access token"
-                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    // Обычное текстовое поле — полная панель Gboard и вставка из буфера,
+                    // по тому же шаблону, что и поле токена в списке благодарностей.
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isClickable = true
+                    isLongClickable = true
+                    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                    setSingleLine(true)
                     setText(getSharedPreferences("lyrics_cache_v1", MODE_PRIVATE).getString("genius_access_token", ""))
                 }
                 AlertDialog.Builder(this@MainActivity)

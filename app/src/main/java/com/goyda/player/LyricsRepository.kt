@@ -22,7 +22,7 @@ internal data class LyricsResult(
 
 internal object LyricsRepository {
     private const val PREFS = "lyrics_cache_v1"
-    private const val USER_AGENT = "GoydaPlayer/0.8.14.8 (Android)"
+    private const val USER_AGENT = "GoydaPlayer/0.8.14.11 (Android)"
     private data class Candidate(val score: Int, val result: LyricsResult)
 
     fun get(context: Context, title: String, artist: String, album: String, durationSeconds: Int, forceRefresh: Boolean = false, trackUri: Uri? = null): LyricsResult? {
@@ -42,36 +42,43 @@ internal object LyricsRepository {
             return local
         }
 
-        // Prefer accurate, time-synchronised results from LRCLIB first.
-        val exact = Uri.parse("https://lrclib.net/api/get").buildUpon()
-            .appendQueryParameter("track_name", title).appendQueryParameter("artist_name", artist)
-            .apply {
-                if (album.isNotBlank()) appendQueryParameter("album_name", album)
-                if (durationSeconds in 1..3600) appendQueryParameter("duration", durationSeconds.toString())
-            }.build().toString()
-        val lrclib = (requestJson(exact) as? JSONObject)?.let { fromJson(it) }
-            ?: searchLrclib(title, artist, album, durationSeconds)
-        if (lrclib != null) return cache(prefs, key, lrclib)
-
-        // Licensed Musixmatch API is optional and requires the user's own API key.
-        val musixmatchKey = prefs.getString("musixmatch_api_key", null)?.trim().orEmpty()
-        if (musixmatchKey.isNotEmpty()) {
-            searchMusixmatch(title, artist, musixmatchKey)?.let { return cache(prefs, key, it) }
+        // Search a cleaned metadata title first, then retry the untouched original title.
+        // This only affects lookup queries; the library title and embedded tags stay unchanged.
+        val searchTitles = buildList {
+            val cleaned = cleanSearchTitle(title)
+            if (cleaned.isNotBlank()) add(cleaned)
+            if (title !in this) add(title)
         }
+        for (searchTitle in searchTitles) {
+            // Prefer accurate, time-synchronised results from LRCLIB first.
+            val exact = Uri.parse("https://lrclib.net/api/get").buildUpon()
+                .appendQueryParameter("track_name", searchTitle).appendQueryParameter("artist_name", artist)
+                .apply {
+                    if (album.isNotBlank()) appendQueryParameter("album_name", album)
+                    if (durationSeconds in 1..3600) appendQueryParameter("duration", durationSeconds.toString())
+                }.build().toString()
+            val lrclib = (requestJson(exact) as? JSONObject)?.let { fromJson(it) }
+                ?: searchLrclib(searchTitle, artist, album, durationSeconds)
+            if (lrclib != null) return cache(prefs, key, lrclib)
 
-        // Genius official API finds the matching song; lyrics are read from its public song page.
-        val geniusToken = prefs.getString("genius_access_token", null)?.trim().orEmpty()
-        if (geniusToken.isNotEmpty()) {
-            searchGenius(title, artist, geniusToken)?.let { return cache(prefs, key, it) }
+            // Licensed Musixmatch API is optional and requires the user's own API key.
+            val musixmatchKey = prefs.getString("musixmatch_api_key", null)?.trim().orEmpty()
+            if (musixmatchKey.isNotEmpty()) {
+                searchMusixmatch(searchTitle, artist, musixmatchKey)?.let { return cache(prefs, key, it) }
+            }
+
+            // Genius official API finds the matching song; lyrics are read from its public song page.
+            val geniusToken = prefs.getString("genius_access_token", null)?.trim().orEmpty()
+            if (geniusToken.isNotEmpty()) {
+                searchGenius(searchTitle, artist, geniusToken)?.let { return cache(prefs, key, it) }
+            }
+
+            // Community-facing endpoints below are unofficial and may change or rate-limit.
+            searchNetease(searchTitle, artist, durationSeconds)?.let { return cache(prefs, key, it) }
+            searchKugou(searchTitle, artist, durationSeconds)?.let { return cache(prefs, key, it) }
+            searchQqMusic(searchTitle, artist)?.let { return cache(prefs, key, it) }
+            searchLyricsOvh(artist, searchTitle)?.let { return cache(prefs, key, it) }
         }
-
-        // Community-facing endpoints below are unofficial and may change or rate-limit.
-        searchNetease(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
-        searchKugou(title, artist, durationSeconds)?.let { return cache(prefs, key, it) }
-        searchQqMusic(title, artist)?.let { return cache(prefs, key, it) }
-
-        searchLyricsOvh(artist, title)?.let { return cache(prefs, key, it) }
-        return null
     }
 
     fun saveMusixmatchApiKey(context: Context, apiKey: String) {
@@ -330,6 +337,27 @@ internal object LyricsRepository {
         val lyrics = response.optString("lyrics", "").trim()
         if (lyrics.isBlank() || lyrics == "null") return null
         return LyricsResult(title, artist, lyrics, null, "Lyrics.ovh")
+    }
+
+    /**
+     * Removes obvious download-site / encoding annotations from a title for lyric lookup.
+     * Parenthesized text is preserved unless it clearly looks like technical or source metadata,
+     * so meaningful title parts such as "(Live)" are not blindly discarded.
+     */
+    private fun cleanSearchTitle(original: String): String {
+        var value = original.trim()
+        val metadata = Regex(
+            "(?i)(https?://|www\\\\.|\\\\.(com|ru|net|org|io|cc|me)\\\\b|\\\\b(download(ed)?|скачано|загрузка|источник|source|rip|bitrate|kbps|mbps|320k|128k|flac|mp3|wav|aac|ogg|opus|m4a|\\\\d{2,3}\\\\s*kbps)\\\\b)"
+        )
+        value = Regex("[\\\\(\\\\[\\\\{]([^\\\\)\\\\]\\\\}]+)[\\\\)\\\\]\\\\}]").replace(value) { match ->
+            if (metadata.containsMatchIn(match.groupValues[1])) " " else match.value
+        }
+        value = Regex("(?i)https?://\\\\S+|www\\\\.\\\\S+").replace(value, " ")
+        value = Regex("(?i)\\\\b(downloaded from|скачано с|загружено с|источник:?)\\\\s+\\\\S+").replace(value, " ")
+        value = value.replace(Regex("[\\\\s_]+"), " ")
+            .replace(Regex("^[\\\\s\\\\-–—|·•]+|[\\\\s\\\\-–—|·•]+$"), "")
+            .trim()
+        return value
     }
 
     private fun matchScore(title: String, artist: String, album: String, duration: Int, candidateTitle: String, candidateArtist: String, candidateAlbum: String, candidateDuration: Int): Int {

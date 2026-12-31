@@ -79,6 +79,7 @@ internal object LyricsRepository {
             searchQqMusic(searchTitle, artist)?.let { return cache(prefs, key, it) }
             searchLyricsOvh(artist, searchTitle)?.let { return cache(prefs, key, it) }
         }
+        return null
     }
 
     fun saveMusixmatchApiKey(context: Context, apiKey: String) {
@@ -347,15 +348,15 @@ internal object LyricsRepository {
     private fun cleanSearchTitle(original: String): String {
         var value = original.trim()
         val metadata = Regex(
-            "(?i)(https?://|www\\\\.|\\\\.(com|ru|net|org|io|cc|me)\\\\b|\\\\b(download(ed)?|скачано|загрузка|источник|source|rip|bitrate|kbps|mbps|320k|128k|flac|mp3|wav|aac|ogg|opus|m4a|\\\\d{2,3}\\\\s*kbps)\\\\b)"
+            "(?i)(https?://|www\\.|\\.(com|ru|net|org|io|cc|me)\\b|\\b(download(ed)?|скачано|загрузка|источник|source|rip|bitrate|kbps|mbps|320k|128k|flac|mp3|wav|aac|ogg|opus|m4a|\\d{2,3}\\s*kbps)\\b)"
         )
-        value = Regex("[\\\\(\\\\[\\\\{]([^\\\\)\\\\]\\\\}]+)[\\\\)\\\\]\\\\}]").replace(value) { match ->
+        value = Regex("[\\(\\[\\{]([^\\)\\]\\}]+)[\\)\\]\\}]").replace(value) { match ->
             if (metadata.containsMatchIn(match.groupValues[1])) " " else match.value
         }
-        value = Regex("(?i)https?://\\\\S+|www\\\\.\\\\S+").replace(value, " ")
-        value = Regex("(?i)\\\\b(downloaded from|скачано с|загружено с|источник:?)\\\\s+\\\\S+").replace(value, " ")
-        value = value.replace(Regex("[\\\\s_]+"), " ")
-            .replace(Regex("^[\\\\s\\\\-–—|·•]+|[\\\\s\\\\-–—|·•]+$"), "")
+        value = Regex("(?i)https?://\\S+|www\\.\\S+").replace(value, " ")
+        value = Regex("(?i)\\b(downloaded from|скачано с|загружено с|источник:?)\\s+\\S+").replace(value, " ")
+        value = value.replace(Regex("[\\s_]+"), " ")
+            .replace(Regex("^[\\s\\-–—|·•]+|[\\s\\-–—|·•]+$"), "")
             .trim()
         return value
     }
